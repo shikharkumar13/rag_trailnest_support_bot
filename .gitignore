@@ -1,0 +1,8 @@
+index_manifest.json
+chat_history.json
+tickets/
+feedback.jsonl
+evals/runs/
+.env
+.venv/
+__pycache__/
