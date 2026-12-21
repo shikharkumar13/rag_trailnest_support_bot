@@ -288,8 +288,8 @@ The last `HISTORY_WINDOW` messages go to the rewrite and answer calls.
 
 - `eval_questions.json`, about 25 items: `{"question", "group", "expected_sources": [...], "reference": str | null}`.
   Groups: `exact_sku`, `paraphrase`, `rule_plus_exception`, `archived_trap`, `follow_up` (has a `"history"` field), `off_topic` and `handoff_request` (reference null, should hand off). Run with `python -m evals.run` etc. from the project root.
-- `run.py`: for each question and each search mode (`keyword`, `vector`, `hybrid`, `hybrid+rerank`), save the passages found.
-  For `hybrid+rerank` only, also save the final answer and the hand-off result. Writes `evals/runs/latest.json`.
+- `run.py`: for each question and each search mode (`keyword`, `vector`, `hybrid` with no rerank, and `pipeline` = the full bot with the current config, hybrid + rerank by default), save the passages found.
+  For `pipeline` only, also save the final answer and the hand-off result. Writes `evals/runs/latest.json`.
   Rerank use: about 25 requests a run (Starter allows 500 a month).
 - `basic.py` (hand-written; the retrieval metrics are deterministic, the faithfulness judge is not):
   - **hit@4** (an expected source is in the top 4) and **MRR** (1 / rank of the first expected source), for each mode and each group
@@ -333,7 +333,7 @@ Order-status tool or any agent tool calling, logins, deployment, streaming repli
 
 - `pytest` passes with no keys and no network.
 - `python ingest.py` builds the index on a fresh Pinecone Starter account; re-running with no changes uploads nothing.
-- On the eval set, `hybrid+rerank` scores at least as well as each single mode on hit@4 overall, keyword beats vector on `exact_sku`, and vector beats keyword on `paraphrase`.
+- On the eval set, `pipeline` (hybrid + rerank) scores at least as well as each single mode on hit@4 overall, keyword beats vector on `exact_sku`, and vector beats keyword on `paraphrase`.
   If the data doesn't produce these differences, adjust the sample documents until it does, since the comparison is the lesson.
 - Every `off_topic` and `handoff_request` question is handed off; no `archived_trap` answer quotes 60 days while `EXCLUDE_ARCHIVED` is on.
-- A learner can read the whole codebase (excluding tests and data) in under ~1,200 lines.
+- A learner can read the whole codebase (excluding tests and data) in under ~1,500 lines.
