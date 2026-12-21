@@ -47,3 +47,7 @@ def test_personal_data_in_answers_is_removed():
 def test_looks_like_email():
     assert safety.looks_like_email(" jo@example.com ")
     assert not safety.looks_like_email("not an email")
+
+
+def test_lowercase_order_numbers_are_kept_too():
+    assert safety.redact_pii("where is tn-2024118832 now") == ("where is tn-2024118832 now", [])

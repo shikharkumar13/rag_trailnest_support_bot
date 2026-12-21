@@ -44,7 +44,7 @@ PII_PATTERNS = [
 
 # Order numbers (TN- + 10 digits) look like phone numbers to the pattern above, but support
 # needs them. The brackets make re.split keep them, at the odd positions of the result.
-ORDER_NUMBER = re.compile(r"(\bTN-\d{10}\b)")
+ORDER_NUMBER = re.compile(r"(\bTN-\d{10}\b)", re.IGNORECASE)
 
 
 def redact_pii(text):
