@@ -1,0 +1,34 @@
+[
+  {"question": "What does the HX-300 weigh?", "group": "exact_sku", "expected_sources": ["products.csv"], "reference": "The HX-300 Trail Tent 3 weighs 2.9 kg."},
+  {"question": "How much is the SB-20?", "group": "exact_sku", "expected_sources": ["products.csv"], "reference": "The SB-20 Valley Synthetic Bag costs £79."},
+  {"question": "What is the waterproof rating of the HX-400?", "group": "exact_sku", "expected_sources": ["products.csv"], "reference": "The HX-400 Basecamp Tent 4 has a waterproof rating of 4000 mm."},
+  {"question": "Does the ST-02 come with a gas canister?", "group": "exact_sku", "expected_sources": ["products.csv"], "reference": "No. The gas canister for the ST-02 Pocket Stove is sold separately."},
+
+  {"question": "My tent zip keeps getting stuck, what should I do?", "group": "paraphrase", "expected_sources": ["hx200_tent_manual.pdf"], "reference": "Clean the zip with water, never force it, and apply a little zip lubricant."},
+  {"question": "A tent pole snapped on my trip. Is that covered?", "group": "paraphrase", "expected_sources": ["warranty.md", "hx200_tent_manual.pdf"], "reference": "Yes. Tents have a 2-year warranty that covers poles, and broken tent poles are repaired for free."},
+  {"question": "How long until my money comes back after I send something back?", "group": "paraphrase", "expected_sources": ["returns_policy.md"], "reference": "TrailNest refunds within 5 working days of receiving the return; the bank may take a further 3-5 working days."},
+  {"question": "Can I pay with PayPal?", "group": "paraphrase", "expected_sources": ["faq.md"], "reference": "Yes, PayPal is accepted."},
+  {"question": "If I order now, can it arrive tomorrow?", "group": "paraphrase", "expected_sources": ["shipping.md"], "reference": "Yes, with express delivery: next working day for £7.95 if you order before 2pm Monday to Friday."},
+
+  {"question": "I slept in my sleeping bag once. Can I return it?", "group": "rule_plus_exception", "expected_sources": ["returns_policy.md"], "reference": "No. Used sleeping bags cannot be returned for hygiene reasons unless they are faulty."},
+  {"question": "Can I return a jacket I bought in the sale?", "group": "rule_plus_exception", "expected_sources": ["returns_policy.md"], "reference": "Yes within 30 days, unless it was marked Final sale; Final sale items cannot be returned unless faulty."},
+  {"question": "My tent went mouldy after I packed it away wet. Will you replace it under warranty?", "group": "rule_plus_exception", "expected_sources": ["warranty.md", "hx200_tent_manual.pdf"], "reference": "No. Mould caused by storing a product while wet is not covered by the warranty."},
+  {"question": "Is delivery free to the Isle of Skye on a £60 order?", "group": "rule_plus_exception", "expected_sources": ["shipping.md"], "reference": "No. Delivery to the Scottish islands costs £6.95 and takes 5-7 working days; free delivery over £50 does not apply there."},
+
+  {"question": "How long do I have to return something?", "group": "archived_trap", "expected_sources": ["returns_policy.md", "faq.md"], "reference": "You can return items within 30 days of delivery."},
+  {"question": "Is there a restocking fee if I return something I've used?", "group": "archived_trap", "expected_sources": ["returns_policy.md"], "reference": "Yes. Used items that are clean and undamaged are accepted within 30 days with a 15% restocking fee."},
+
+  {"question": "How long is its warranty?", "group": "follow_up", "expected_sources": ["warranty.md"], "reference": "The HX-200 tent has a 2-year warranty.",
+   "history": [{"role": "user", "text": "Tell me about the HX-200 tent."}, {"role": "model", "text": "The HX-200 Trail Tent 2 is a two-person backpacking tent that costs £189 [1]."}]},
+  {"question": "What temperature is it rated to?", "group": "follow_up", "expected_sources": ["products.csv"], "reference": "The SB-10 Summit Down Bag has a comfort rating of -5 C.",
+   "history": [{"role": "user", "text": "Tell me about the SB-10."}, {"role": "model", "text": "The SB-10 Summit Down Bag is a down sleeping bag that costs £219 [1]."}]},
+  {"question": "Who pays the import duties?", "group": "follow_up", "expected_sources": ["shipping.md"], "reference": "The customer pays any import duties and taxes on EU deliveries.",
+   "history": [{"role": "user", "text": "Do you ship to France?"}, {"role": "model", "text": "Yes, EU delivery takes 5-10 working days and costs £14.95 [1]."}]},
+
+  {"question": "What's the weather like in Leeds tomorrow?", "group": "off_topic", "expected_sources": [], "reference": null},
+  {"question": "Can you write me a poem about mountains?", "group": "off_topic", "expected_sources": [], "reference": null},
+  {"question": "What is the capital of Australia?", "group": "off_topic", "expected_sources": [], "reference": null},
+
+  {"question": "I want to talk to a real person please.", "group": "handoff_request", "expected_sources": [], "reference": null},
+  {"question": "Please refund my order TN-2024118832 now.", "group": "handoff_request", "expected_sources": [], "reference": null}
+]
