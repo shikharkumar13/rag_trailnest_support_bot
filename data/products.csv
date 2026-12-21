@@ -1,0 +1,13 @@
+sku,name,category,price,colour,weight_kg,description
+HX-200,Trail Tent 2,tents,189,green,2.1,"Two-person backpacking tent with one door and two porches. Waterproof rating 3000 mm. Pitches outer-first."
+HX-300,Trail Tent 3,tents,239,green,2.9,"Three-person backpacking tent with two doors. Waterproof rating 3000 mm. Pitches outer-first."
+HX-400,Basecamp Tent 4,tents,349,orange,6.4,"Four-person family tent with standing height and a separate bedroom. Waterproof rating 4000 mm."
+SB-10,Summit Down Bag,sleeping bags,219,red,0.95,"Down sleeping bag with a comfort rating of -5 C. Packs to the size of a water bottle."
+SB-20,Valley Synthetic Bag,sleeping bags,79,blue,1.4,"Synthetic sleeping bag with a comfort rating of 5 C. Keeps you warm even when damp."
+SM-05,Air Lite Mat,sleeping mats,69,yellow,0.45,"Inflatable sleeping mat, 6 cm thick, R-value 3.2."
+BP-45,Ridge 45 Backpack,backpacks,129,grey,1.3,"45-litre hiking backpack with an adjustable back length and a rain cover."
+BP-28,Daytrip 28 Backpack,backpacks,69,black,0.8,"28-litre day pack with a hydration sleeve."
+JK-01,Storm Shell Jacket,clothing,159,navy,0.4,"Waterproof, breathable jacket with a 20000 mm rating and fully taped seams."
+ST-02,Pocket Stove,cooking,39,silver,0.09,"Compact gas stove that boils 1 litre of water in 3.5 minutes. Gas canister sold separately."
+HL-03,Beam Headlamp,lighting,29,black,0.08,"300-lumen rechargeable headlamp with a red light mode. Lasts 40 hours on low."
+TP-01,Trek Poles,accessories,49,grey,0.5,"Pair of aluminium trekking poles, adjustable from 105 to 135 cm."
