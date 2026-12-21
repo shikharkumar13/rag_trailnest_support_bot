@@ -47,16 +47,60 @@ used in production.
 
 Keys needed: `PINECONE_API_KEY`, `OPENAI_API_KEY`, kept in `.env` (with a committed `.env.example`).
 
-**Confirm while implementing:** the exact Python SDK syntax for creating a document index with an `embed` and a
-`full_text_search` setting on one string field, and for `documents.search` with `score_by` plus `fusion`.
-The design depends on these docs pages:
-[Hybrid search](https://docs.pinecone.io/guides/search/hybrid-search),
-[RRF](https://docs.pinecone.io/guides/search/reciprocal-rank-fusion),
+### Pinecone API (checked against the docs on 2026-12-22)
+
+**Free plan availability (confirmed).** Pinecone's pricing page says "Full-text search is available on every plan, including Starter".
+It lists Starter as including "Vector and Document Indexes (dense, sparse, full-text)". `llama-text-embed-v2` is on Starter.
+The release notes mark full-text search and the Documents API as generally available (API version `2026-07`).
+
+**One field with both keyword and embedding search (confirmed).** The Documents API docs say "One `string` field can also declare both `full_text_search` and `embed`".
+
+```python
+from pinecone import Pinecone, SchemaBuilder
+
+schema = (SchemaBuilder()
+          .add_string_field(name="chunk_text", full_text_search={"language": "en"},
+                            embed={"model": "llama-text-embed-v2"})
+          .build())
+pc.indexes.create(name=config.INDEX_NAME, schema=schema)   # no deployment arg = serverless AWS us-east-1
+index = pc.index(name=config.INDEX_NAME)
+
+index.documents.upsert(namespace=NS, documents=[{"_id": "...", "chunk_text": "...", "source": "...", ...}])
+
+index.documents.search(
+    namespace=NS, top_k=10,
+    score_by=[{"type": "text",  "fields": ["chunk_text"], "query": q},
+              {"type": "embed", "fields": ["chunk_text"], "query": q}],
+    fusion={"type": "rrf"},                     # the same filter applies to both clauses
+    filter={"status": {"$eq": "current"}},
+    include_fields=["chunk_text", "source", "section", "doc_type", "sku"])
+
+index.documents.delete(namespace=NS, ids=[...])          # up to 1,000 ids; applied asynchronously
+index.namespaces.describe(name=NS)                       # record_count, used to wait for upserts
+```
+
+**Rules the code must follow**
+- Without a `fusion` block, an `embed` clause must be the only clause. So `vector` mode sends one `embed` clause and `keyword` mode sends one `text` clause.
+- The embed field must be non-empty on every document, otherwise the request fails with a 400. `ingest.py` drops empty chunks.
+- Upserts to an index with an embed field are capped at **96 documents per call**, so `ingest.py` sends batches of 96.
+- Keep the default `store_text` (true); full-text search needs it.
+- Upserts and deletes are applied asynchronously, so `ingest.py` polls `namespaces.describe` before saying it's done.
+- Requires SDK `pinecone>=11.1.0` (server-side RRF) and API version `2026-07` or later.
+- If `documents.search` turns out to have a different keyword argument name in the installed SDK, follow the SDK how-to page
+  (https://sdk.pinecone.io/python/how-to/documents/) and record the difference here.
+
+**Starter limits that matter here:** AWS `us-east-1` only; 5 indexes; 2 GB storage; 2M write units and 1M read units a month;
+5M embedding tokens a month per model (10M under a promotion until 2026-12-31); 500 rerank requests a month.
+Usage past an allowance is blocked, not billed. The sample data (~100 chunks) uses a tiny fraction of all of these.
+
+Docs: [Documents API](https://docs.pinecone.io/guides/get-started/documents-api),
 [Integrated embedding](https://docs.pinecone.io/guides/search/integrated-embedding),
+[RRF](https://docs.pinecone.io/guides/search/reciprocal-rank-fusion),
+[Full-text search](https://docs.pinecone.io/guides/search/full-text-search),
+[Delete data](https://docs.pinecone.io/guides/data/delete-data),
 [Rerank](https://docs.pinecone.io/guides/search/rerank-results),
-[Models](https://docs.pinecone.io/models/overview).
-If any of them doesn't work on Starter, fall back to the documented pattern of **separate dense and sparse
-indexes with client-side merging**, and record the change in this spec.
+[Object limits](https://docs.pinecone.io/reference/api/database-limits/object-limits),
+[Pricing](https://www.pinecone.io/pricing/).
 
 ## 3. Architecture and data flow
 
@@ -165,7 +209,7 @@ On each run, unchanged files are skipped, changed files have their old ids delet
 and removed files have their ids deleted. `python ingest.py --rebuild` deletes and recreates everything.
 
 **Index setup:** create the index if it does not exist and wait until it is ready.
-After upserting, poll until the record count matches what was sent (new records take about a minute to become searchable), printing progress.
+Upsert in batches of 96. After upserting, poll `index.namespaces.describe` until the record count matches what was sent (new records take about a minute to become searchable), printing progress.
 
 **Debug helper:** `python ingest.py --search "question"` prints the candidates for each search mode, with their scores.
 
