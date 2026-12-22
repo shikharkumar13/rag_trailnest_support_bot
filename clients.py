@@ -60,8 +60,8 @@ def connect():
     if config.OPENAI_API_KEY:
         from openai import OpenAI
         # max_retries: rate limits and busy servers are often gone a moment later.
-        # timeout: never leave the customer waiting minutes for a stalled request.
-        llm = OpenAI(api_key=config.OPENAI_API_KEY, max_retries=3, timeout=30)
+        # timeout: a stalled call gives up after about a minute in total, then the bot falls back.
+        llm = OpenAI(api_key=config.OPENAI_API_KEY, max_retries=2, timeout=20)
         check_openai(llm)
     try:
         index = pc.index(name=config.INDEX_NAME)

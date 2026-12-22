@@ -71,7 +71,7 @@ RERANK_OFF_UNTIL = 0.0
 
 def looks_like_quota(error):
     status = getattr(error, "status", None) or getattr(error, "status_code", None)
-    return status == 429 or any(word in str(error).lower() for word in ("quota", "limit", "too many requests"))
+    return status == 429 or any(word in str(error).lower() for word in ("rate limit", "quota", "too many requests"))
 
 
 def rerank_warning():

@@ -115,7 +115,7 @@ def main():
     llm = None
     if config.OPENAI_API_KEY:
         from openai import OpenAI
-        llm = OpenAI(api_key=config.OPENAI_API_KEY, max_retries=3, timeout=30)
+        llm = OpenAI(api_key=config.OPENAI_API_KEY, max_retries=2, timeout=20)
     else:
         print("(No OPENAI_API_KEY: skipping the faithfulness judge.)")
 

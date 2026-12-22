@@ -82,7 +82,9 @@ def handle_question(question, clients, doc_type):
         with st.spinner("Searching our help documents..."):
             result = answer_question(check.text, history_for_ai(), clients, doc_type=doc_type,
                                      on_text=stream.feed)
-        stream.flush()
+        # A broken stream can stop mid-sentence (e.g. inside an email); show nothing unchecked.
+        if not any(n.startswith("AI error") for n in result["notes"]):
+            stream.flush()
     # Save the final, fully checked message; the rerun below replaces the streamed text with it.
     st.session_state.messages += [
         {"role": "user", "text": check.text, "notes": check.notes},

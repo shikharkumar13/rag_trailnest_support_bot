@@ -133,5 +133,13 @@ def test_the_pause_ends_after_the_cool_down(monkeypatch):
 
 def test_quota_errors_are_recognised():
     assert search.looks_like_quota(QuotaError("x"))
-    assert search.looks_like_quota(Exception("Request failed: monthly rerank limit exceeded"))
+    assert search.looks_like_quota(Exception("Request failed: monthly rerank rate limit exceeded"))
     assert not search.looks_like_quota(ConnectionError("network down"))
+
+
+def test_a_request_size_limit_error_does_not_pause_the_reranker():
+    error = RuntimeError("request size limit exceeded")
+    assert not search.looks_like_quota(error)
+    pc = FakePinecone(error=error)
+    search.rerank(pc, "q", three_passages(), 2)
+    assert search.rerank_warning() is None

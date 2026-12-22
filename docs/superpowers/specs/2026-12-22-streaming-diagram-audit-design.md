@@ -1,5 +1,9 @@
 # Streaming answers, "how it works" diagram, and audit fixes: design
 
+> **As built:** a line break does not end a streamed sentence (only `.`, `!` or `?` followed by a space), so
+> numbers are always checked whole. The CARD pattern also accepts whitespace between groups. The reranker pause
+> is a 10-minute cool-down, not the rest of the session. OpenAI calls use `max_retries=2, timeout=20`.
+
 Date: 2026-12-22. Status: approved by the user in conversation (design, audit scope, MIT licence, noreply email).
 Builds on `2026-12-22-shop-support-bot-design.md`. That spec listed streaming as out of scope; this one adds it.
 

@@ -1,7 +1,16 @@
 import clients
+import pytest
+import streamlit as st
 import config
 from clients import Clients
 from streamlit.testing.v1 import AppTest
+
+
+@pytest.fixture(autouse=True)
+def fresh_client_cache():
+    st.cache_resource.clear()   # app.get_clients() is cached across AppTests: keep tests independent
+    yield
+    st.cache_resource.clear()
 
 
 def test_each_answer_gets_its_own_feedback_key(monkeypatch, tmp_path):
@@ -31,8 +40,6 @@ def fake_clients(*llm_replies):
 
 
 def run_question(monkeypatch, tmp_path, question, *llm_replies):
-    import streamlit as st
-    st.cache_resource.clear()   # app.get_clients() is cached across AppTests: start each test fresh
     monkeypatch.setattr(clients, "connect", lambda: fake_clients(*llm_replies))
     monkeypatch.setattr(config, "FEEDBACK_FILE", tmp_path / "f.jsonl")
     monkeypatch.setattr(config, "TICKETS_DIR", tmp_path / "tickets")
