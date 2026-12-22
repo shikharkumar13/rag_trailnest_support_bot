@@ -11,7 +11,7 @@ REWRITE_SYSTEM = """You prepare customer messages for the help-document search o
 Read the conversation and the customer's latest message. Reply with JSON only, in exactly this shape:
 {"standalone_question": "...", "wants_human": false, "frustrated": false, "needs_action": false}
 
-- standalone_question: the latest message rewritten so it makes sense on its own. Replace words like "it", "that one" or "they" with what they refer to. If it already makes sense on its own, copy it unchanged.
+- standalone_question: the latest message rewritten so it makes sense on its own. Replace words like "it", "that one" or "they" with what they refer to. If it already makes sense on its own, copy it unchanged. Never add details the customer did not say: no product types, colours or guesses from earlier messages (a product code like "HX-200" stays exactly as written).
 - wants_human: true only if the customer asks to speak to a person.
 - frustrated: true only if the customer is clearly angry or upset.
 - needs_action: true only if the customer wants something done to an order or account (refund it, cancel it, change it), not just information."""
