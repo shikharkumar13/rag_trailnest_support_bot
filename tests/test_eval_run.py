@@ -1,6 +1,7 @@
 import json
 
 import ingest
+import search
 from clients import Clients
 from evals import run
 from fakes import FakeDoc, FakeIndex, FakeLLM, FakePinecone, rewrite_reply
@@ -39,3 +40,28 @@ def test_off_topic_case_only_runs_the_pipeline():
     case = {"question": "poem please", "group": "off_topic", "expected_sources": [], "reference": None}
     row = run.run_case(case, clients)
     assert set(row["modes"]) == {"pipeline"} and row["handoff"] == "no_relevant_docs"
+
+
+def test_row_keeps_the_pipeline_notes():
+    clients = Clients(FakePinecone([(0, 0.9)]), FakeIndex([hx300()]), FakeLLM(rewrite_reply("poem please")))
+    case = {"question": "poem please", "group": "off_topic", "expected_sources": [], "reference": None}
+    assert any(n.startswith("search") for n in run.run_case(case, clients)["notes"])
+
+
+def test_a_failing_case_becomes_an_error_row_and_the_others_survive():
+    good = {"question": "poem please", "group": "off_topic", "expected_sources": [], "reference": None}
+    bad = {"question": "boom", "group": "exact_sku", "expected_sources": []}   # no "reference" key: run_case raises
+    clients = Clients(FakePinecone([(0, 0.01)]), FakeIndex([hx300()]), FakeLLM(rewrite_reply("poem please")))
+    rows = run.run_all([good, bad], clients)
+    assert rows[0]["question"] == "poem please" and "error" not in rows[0]
+    assert rows[1] == {"question": "boom", "group": "exact_sku", "error": "KeyError"}
+
+
+def test_warnings_count_rerank_fallbacks_and_failures():
+    rows = [{"notes": ["search (hybrid): 3 candidates", search.RERANK_SKIPPED + " (RateLimitError)"]},
+            {"notes": ["reranked: 0.90"]},
+            {"question": "q", "group": "g", "error": "IndexError"}]
+    lines = run.warnings(rows)
+    assert "rerank skipped on 1/2 questions — pipeline results do not reflect rerank" in lines
+    assert "1 questions failed" in lines
+    assert run.warnings([{"notes": ["reranked: 0.90"]}]) == []

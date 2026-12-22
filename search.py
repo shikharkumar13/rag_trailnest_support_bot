@@ -57,6 +57,9 @@ def hybrid_search(index, query, mode, flt, k):
     return [to_passage(m) for m in index.documents.search(**request).matches]
 
 
+RERANK_SKIPPED = "rerank skipped"   # start of the note added when the reranker fails (evals look for it)
+
+
 def rerank(pc, query, passages, top_n):
     """Re-order passages with the reranker. Returns (passages, note); the note says if it was skipped."""
     if not passages:
@@ -69,7 +72,7 @@ def rerank(pc, query, passages, top_n):
             parameters={"truncate": "END"},
         )
     except Exception as error:   # quota used up, rate limit, network... keep the search order
-        return passages[:top_n], f"rerank skipped ({type(error).__name__})"
+        return passages[:top_n], f"{RERANK_SKIPPED} ({type(error).__name__})"
     return [{**passages[item.index], "score": float(item.score)} for item in result.data], None
 
 

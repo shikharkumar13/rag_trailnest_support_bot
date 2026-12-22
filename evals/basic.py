@@ -17,7 +17,7 @@ import sys
 import config
 import prompts
 import rag
-from evals.run import MODES, RUN_FILE
+from evals.run import MODES, RUN_FILE, warnings
 
 BASIC_FILE = RUN_FILE.parent / "basic.json"
 K = 4
@@ -65,6 +65,18 @@ def score_case(row, llm=None):
     return {"question": row["question"], "group": row["group"], "scores": scores}
 
 
+def score_all(rows, llm=None):
+    """Score every row that ran; rows that crashed in evals.run have an "error" and are skipped."""
+    return [score_case(row, llm) for row in rows if "error" not in row]
+
+
+def judge_counts(per_case):
+    """How many answers the judge scored, out of how many it was asked about."""
+    verdicts = [c["scores"]["answer/faithful"] for c in per_case if "answer/faithful" in c["scores"]]
+    judged = sum(v is not None for v in verdicts)
+    return {"judged": judged, "answers": len(verdicts), "failures": len(verdicts) - judged}
+
+
 def summarise(per_case):
     """Mean of every score, overall ("all") and per group. None (judge failed) is skipped."""
     buckets = {}
@@ -76,7 +88,7 @@ def summarise(per_case):
     return {group: {key: sum(v) / len(v) for key, v in keys.items()} for group, keys in buckets.items()}
 
 
-def print_report(summary):
+def print_report(summary, rows=(), judge=None):
     print(f"\n{'group':22}{'mode':10}{'hit@4':>7}{'MRR':>7}")
     for group in GROUP_ORDER:
         row = summary.get(group, {})
@@ -87,8 +99,12 @@ def print_report(summary):
     overall = summary.get("all", {})
     if "answer/faithful" in overall:
         print(f"Answers fully supported by their passages (LLM judge): {overall['answer/faithful']:.0%}")
+    if judge and judge["answers"]:
+        print(f"judged {judge['judged']}/{judge['answers']} answers ({judge['failures']} judge failures)")
     if "handoff/ok" in overall:
         print(f"Off-topic questions and requests for a person handed off: {overall['handoff/ok']:.0%}")
+    for line in warnings(rows):
+        print(f"WARNING: {line}")
 
 
 def main():
@@ -102,12 +118,12 @@ def main():
     else:
         print("(No OPENAI_API_KEY: skipping the faithfulness judge.)")
 
-    per_case = [score_case(row, llm) for row in run["cases"]]
-    summary = summarise(per_case)
-    BASIC_FILE.write_text(json.dumps({"settings": run["settings"], "per_case": per_case, "summary": summary},
+    per_case = score_all(run["cases"], llm)
+    summary, judge = summarise(per_case), judge_counts(per_case)
+    BASIC_FILE.write_text(json.dumps({"settings": run["settings"], "per_case": per_case, "summary": summary, "judge": judge},
                                      indent=2), encoding="utf-8")
     print(f"Settings: {run['settings']}")
-    print_report(summary)
+    print_report(summary, run["cases"], judge)
 
 
 if __name__ == "__main__":

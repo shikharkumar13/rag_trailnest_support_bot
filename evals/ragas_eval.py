@@ -128,7 +128,7 @@ def main():
         sys.exit("No run yet. First:  python -m evals.run")
 
     run = json.loads(RUN_FILE.read_text(encoding="utf-8"))
-    rows = [row for row in run["cases"] if row["reference"] is not None]   # off-topic rows have nothing to judge
+    rows = [row for row in run["cases"] if "error" not in row and row["reference"] is not None]   # off-topic and crashed rows have nothing to judge
     per_case = combine(asyncio.run(score_repeats(rows, args.repeat)))
     RAGAS_FILE.write_text(json.dumps({"settings": run["settings"], "repeat": args.repeat, "per_case": per_case},
                                      indent=2), encoding="utf-8")

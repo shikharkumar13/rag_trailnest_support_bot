@@ -62,3 +62,18 @@ def test_summarise_means_per_group_and_skips_none():
     per_case = [{"group": "a", "scores": {"x": 1.0}}, {"group": "b", "scores": {"x": 0.0, "y": None}}]
     summary = basic.summarise(per_case)
     assert summary["all"] == {"x": 0.5} and summary["a"] == {"x": 1.0} and summary["b"] == {"x": 0.0}
+
+
+def test_error_rows_are_skipped_when_scoring():
+    rows = [on_topic_row(), {"question": "q2", "group": "exact_sku", "error": "IndexError"}]
+    assert len(basic.score_all(rows)) == 1
+
+
+def test_judge_failures_are_counted_and_reported(capsys):
+    per_case = [{"group": "g", "scores": {"answer/faithful": 1.0}},
+                {"group": "g", "scores": {"answer/faithful": None}}]
+    assert basic.judge_counts(per_case) == {"judged": 1, "answers": 2, "failures": 1}
+    basic.print_report(basic.summarise(per_case), [{"notes": ["rerank skipped (X)"]}], basic.judge_counts(per_case))
+    out = capsys.readouterr().out
+    assert "judged 1/2 answers (1 judge failures)" in out
+    assert "rerank skipped on 1/1 questions" in out
