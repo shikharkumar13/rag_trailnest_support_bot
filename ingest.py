@@ -23,6 +23,7 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter
 from pypdf import PdfReader
 
 import config
+from clients import SetupError, pinecone_unreachable
 
 SUPPORTED = (".md", ".csv", ".pdf")
 
@@ -260,7 +261,11 @@ def connect_pinecone():
 
 def open_index(pc):
     """Create the index the first time: one text field, searchable by keyword AND by meaning."""
-    if not pc.indexes.exists(config.INDEX_NAME):
+    try:
+        index_exists = pc.indexes.exists(config.INDEX_NAME)
+    except Exception as error:
+        raise pinecone_unreachable(error) from error
+    if not index_exists:
         from pinecone import SchemaBuilder
         print(f"[ingest] Creating index '{config.INDEX_NAME}' (takes a minute the first time)...")
         schema = (SchemaBuilder()
@@ -279,7 +284,10 @@ def show_search(question):
     import search
     from clients import connect
 
-    clients = connect()
+    try:
+        clients = connect()
+    except SetupError as error:
+        sys.exit(str(error))
     flt = search.build_filter()
     for mode in ("keyword", "vector", "hybrid"):
         print(f"\n== {mode}")
@@ -303,7 +311,10 @@ def main():
     if args.search:
         show_search(args.search)
         return
-    index = open_index(connect_pinecone())
+    try:
+        index = open_index(connect_pinecone())
+    except SetupError as error:
+        sys.exit(str(error))
     changed, removed, expected = sync(index, rebuild=args.rebuild)
     if changed or removed:
         wait_for_count(index, expected)
