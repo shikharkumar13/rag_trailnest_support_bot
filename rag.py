@@ -2,7 +2,7 @@
 STEP 3 OF RAG: answer a customer's question.
 
     rewrite (follow-ups, flags)  ->  retrieve  ->  generate  ->  cite
-       \\ hand off to a person at any step where the bot shouldn't answer
+    (at any step where the bot shouldn't answer, it hands off to a person instead)
 
 The whole pipeline is answer_question() at the bottom. Read that first.
 """
@@ -55,9 +55,9 @@ def rewrite(llm, question, history):
     try:
         reply = json.loads(ask_llm(llm, prompts.REWRITE_SYSTEM,
                                    history + [{"role": "user", "text": question}], want_json=True))
-        result = {"standalone_question": str(reply.get("standalone_question") or question)}
-        result.update({flag: reply.get(flag) is True for flag in NO_FLAGS})
-        return result, None
+        rewritten = {"standalone_question": str(reply.get("standalone_question") or question)}
+        rewritten.update({flag: reply.get(flag) is True for flag in NO_FLAGS})
+        return rewritten, None
     except Exception as error:   # bad JSON, network problem...
         return fallback, f"rewrite skipped ({type(error).__name__})"
 
@@ -68,8 +68,8 @@ def generate(llm, question, passages, history):
 
 
 def cited_sources(answer, passages):
-    """Sources of the passages the answer cites as [1], [2]...; all of them if it cites none."""
-    cited = {int(n) for n in re.findall(r"\[(\d+)\]", answer)}
+    """Sources of the passages the answer cites as [1], [2] or [1, 2]...; all of them if it cites none."""
+    cited = {int(n) for group in re.findall(r"\[(\d+(?:\s*,\s*\d+)*)\]", answer) for n in group.split(",")}   # [1] or [1, 2]
     used = [p for n, p in enumerate(passages, start=1) if n in cited] or passages
     return list(dict.fromkeys(p["source"] for p in used))   # unique, in order
 

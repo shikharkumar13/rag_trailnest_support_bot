@@ -116,3 +116,8 @@ def test_history_roles_are_renamed_for_openai():
     llm = FakeLLM("ok")
     rag.ask_llm(llm, "sys", [{"role": "user", "text": "hi"}, {"role": "model", "text": "hello"}])
     assert [m["role"] for m in llm.calls[0]["messages"]] == ["system", "user", "assistant"]
+
+
+def test_citations_like_1_2_count_as_both():
+    passages = [{"source": "a.md"}, {"source": "b.md"}, {"source": "c.md"}]
+    assert rag.cited_sources("Both apply [1, 2].", passages) == ["a.md", "b.md"]

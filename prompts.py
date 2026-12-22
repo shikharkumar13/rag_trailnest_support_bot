@@ -1,8 +1,9 @@
 """
 Every piece of text sent to the AI (or shown as a fixed reply) lives here.
 
-Improve the bot's behaviour by editing words, not code. {placeholders} are filled in with
-str.format(); literal JSON braces are written {{ }} so .format() leaves them alone.
+Improve the bot's behaviour by editing words, not code. ANSWER_SYSTEM and JUDGE_PROMPT are
+filled in with str.format(): their {placeholders} are replaced, and any literal brace must be
+written {{ }}. REWRITE_SYSTEM and JUDGE_SYSTEM are NOT .format()ed, so their JSON braces are single.
 """
 
 # ---------------------------------------------------------------- Rewrite (one cheap call, JSON out)
