@@ -37,7 +37,10 @@ def build_filter(doc_type=None):
 def score_clauses(query, mode):
     text = {"type": "text", "fields": ["chunk_text"], "query": query}     # keyword (full-text) search
     embed = {"type": "embed", "fields": ["chunk_text"], "query": query}   # meaning (vector) search
-    return {"hybrid": [text, embed], "keyword": [text], "vector": [embed]}[mode]
+    clauses = {"hybrid": [text, embed], "keyword": [text], "vector": [embed]}
+    if mode not in clauses:
+        raise ValueError(f"Unknown SEARCH_MODE {mode!r}; use one of {', '.join(clauses)}")
+    return clauses[mode]
 
 
 def to_passage(match):

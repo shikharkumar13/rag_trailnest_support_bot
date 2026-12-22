@@ -11,7 +11,7 @@ from pathlib import Path
 from dotenv import load_dotenv
 
 HERE = Path(__file__).parent          # every path is built from this, so any working folder works
-load_dotenv(HERE / ".env")
+load_dotenv(HERE / ".env", override=True)   # the .env file wins over an old exported shell variable
 
 # ---------------------------------------------------------------- Files
 DATA_DIR = HERE / "data"                      # the shop's documents

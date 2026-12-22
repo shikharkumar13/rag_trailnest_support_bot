@@ -36,3 +36,15 @@ def test_ingest_exits_with_the_friendly_message(monkeypatch):
     with pytest.raises(SystemExit) as stop:
         ingest.main()
     assert "Could not reach Pinecone (ConnectionError)" in str(stop.value)
+
+
+def test_ingest_wraps_the_pinecone_constructor_too(monkeypatch):
+    import pinecone
+    monkeypatch.setattr(config, "PINECONE_API_KEY", "pc-test")
+
+    def boom(api_key):
+        raise ConnectionError("bad key")
+
+    monkeypatch.setattr(pinecone, "Pinecone", boom)
+    with pytest.raises(clients.SetupError, match=r"Could not reach Pinecone \(ConnectionError\)"):
+        ingest.connect_pinecone()

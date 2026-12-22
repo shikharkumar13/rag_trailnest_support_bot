@@ -143,7 +143,9 @@ def load_file(path, data_dir=None):
 
 def data_files(data_dir=None):
     data_dir = data_dir or config.DATA_DIR
-    return sorted(p for p in data_dir.rglob("*") if p.suffix.lower() in SUPPORTED)
+    files = (p for p in data_dir.rglob("*") if p.suffix.lower() in SUPPORTED)
+    # skip hidden files and folders (like macOS "._faq.md" copies)
+    return sorted(p for p in files if not any(part.startswith(".") for part in p.relative_to(data_dir).parts))
 
 
 # ---------------------------------------------------------------- 4. What changed since last time?
@@ -256,7 +258,10 @@ def connect_pinecone():
     if not config.PINECONE_API_KEY:
         sys.exit("Put PINECONE_API_KEY in .env first (copy .env.example to .env).")
     from pinecone import Pinecone
-    return Pinecone(api_key=config.PINECONE_API_KEY)
+    try:
+        return Pinecone(api_key=config.PINECONE_API_KEY)
+    except Exception as error:
+        raise pinecone_unreachable(error) from error
 
 
 def open_index(pc):

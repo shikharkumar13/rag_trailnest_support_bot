@@ -98,3 +98,9 @@ def test_retrieve_passes_doc_type_and_mode():
     sent = index.searches[0]
     assert sent["filter"]["$and"][1] == {"doc_type": {"$eq": "manual"}}
     assert [c["type"] for c in sent["score_by"]] == ["text"]
+
+
+def test_unknown_mode_gives_a_clear_error():
+    import pytest
+    with pytest.raises(ValueError, match="Unknown SEARCH_MODE 'fuzzy'"):
+        search.score_clauses("q", "fuzzy")

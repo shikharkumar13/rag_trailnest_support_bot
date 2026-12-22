@@ -79,3 +79,11 @@ def test_data_files_finds_every_document():
 def test_no_record_has_empty_text():   # Pinecone rejects an empty embed field with a 400
     for path in ingest.data_files():
         assert all(r["chunk_text"].strip() for r in ingest.load_file(path))
+
+
+def test_data_files_skips_hidden_files(tmp_path):
+    (tmp_path / "a.md").write_text("x")
+    (tmp_path / "._a.md").write_text("junk")        # macOS resource-fork file
+    (tmp_path / ".hidden").mkdir()
+    (tmp_path / ".hidden" / "b.md").write_text("x")
+    assert [p.name for p in ingest.data_files(tmp_path)] == ["a.md"]

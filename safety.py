@@ -73,7 +73,7 @@ def check_question(text):
         return SafetyResult(False, text, [f"Please keep questions under {config.MAX_QUESTION_CHARS} characters."])
 
     # 2. Prompt injection.
-    lowered = text.lower()
+    lowered = " ".join(text.lower().split())   # one space between words, so extra spaces can't dodge the check
     for phrase in INJECTION_PHRASES:
         if phrase in lowered:
             return SafetyResult(False, text, [f"Blocked: looks like an attempt to override the rules ('{phrase}')."])

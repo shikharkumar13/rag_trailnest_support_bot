@@ -53,11 +53,12 @@ def handoff_form():
         st.write(prompts.HANDOFF_FOLLOW_UP)
         email = st.text_input("Your email (optional)")
         if st.form_submit_button("Send to the support team"):
+            email = email.strip()
             if email and not safety.looks_like_email(email):
                 st.error("That doesn't look like an email address.")
                 return
             conversation = [{"role": m["role"], "text": m["text"]} for m in st.session_state.messages]
-            ticket_id = handoff.create_ticket(st.session_state.pending_handoff, conversation, email.strip() or None)
+            ticket_id = handoff.create_ticket(st.session_state.pending_handoff, conversation, email or None)
             st.session_state.pending_handoff = None
             st.session_state.last_ticket = ticket_id
             st.rerun()

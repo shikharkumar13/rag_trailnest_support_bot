@@ -38,3 +38,21 @@ def test_answer_feedback_is_logged(monkeypatch, tmp_path):
 def test_blocked_question_changes_nothing(monkeypatch, tmp_path):
     use_tmp_files_and_inputs(monkeypatch, tmp_path, [])
     assert main.handle_question("hi", [], None) == []
+
+
+def raise_eof(prompt=""):
+    raise EOFError
+
+
+def test_closed_stdin_skips_the_email_and_the_feedback(monkeypatch):
+    monkeypatch.setattr(builtins, "input", raise_eof)
+    assert main.ask_email() is None
+    main.ask_feedback("q", "a", [])   # must not raise
+
+
+def test_ctrl_c_at_the_email_prompt_skips_it(monkeypatch):
+    def interrupt(prompt=""):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(builtins, "input", interrupt)
+    assert main.ask_email() is None

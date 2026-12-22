@@ -23,7 +23,10 @@ from rag import answer_question
 
 def ask_email():
     while True:
-        email = input("  Your email, so a person can reply (Enter to skip): ").strip()
+        try:
+            email = input("  Your email, so a person can reply (Enter to skip): ").strip()
+        except (EOFError, KeyboardInterrupt):   # closed stdin or Ctrl+C: treat as "skip"
+            return None
         if not email:
             return None
         if safety.looks_like_email(email):
@@ -32,7 +35,10 @@ def ask_email():
 
 
 def ask_feedback(question, answer, sources):
-    rating = input("  Was this helpful? (y/n, Enter to skip): ").strip().lower()
+    try:
+        rating = input("  Was this helpful? (y/n, Enter to skip): ").strip().lower()
+    except (EOFError, KeyboardInterrupt):
+        return
     if rating in ("y", "n"):
         handoff.log_feedback(question, answer, sources, "up" if rating == "y" else "down")
 

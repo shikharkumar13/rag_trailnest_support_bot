@@ -37,11 +37,17 @@ def create_ticket(reason, conversation, email=None, folder=None):
     ticket_id = next_ticket_id(folder)
     ticket = {"id": ticket_id, "created": now(), "reason": reason,
               "conversation": conversation, "email": email}
-    (folder / f"{ticket_id}.json").write_text(json.dumps(ticket, indent=2), encoding="utf-8")
+    # mode "x" fails (FileExistsError) instead of overwriting an existing ticket
+    with (folder / f"{ticket_id}.json").open("x", encoding="utf-8") as f:
+        f.write(json.dumps(ticket, indent=2))
     return ticket_id
 
 
 def log_feedback(question, answer, sources, rating, path=None):
+    if rating not in ("up", "down"):
+        raise ValueError(f"rating must be 'up' or 'down', not {rating!r}")
+    path = path or config.FEEDBACK_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
     line = {"time": now(), "question": question, "answer": answer, "sources": sources, "rating": rating}
-    with (path or config.FEEDBACK_FILE).open("a", encoding="utf-8") as f:
+    with path.open("a", encoding="utf-8") as f:
         f.write(json.dumps(line) + "\n")
