@@ -17,3 +17,7 @@ def test_retrieval_settings_are_consistent():
 def test_env_file_wins_over_an_old_shell_variable():
     from pathlib import Path
     assert "load_dotenv(HERE / \".env\", override=True)" in (Path(config.__file__)).read_text()
+
+
+def test_tests_never_see_the_real_keys():
+    assert config.PINECONE_API_KEY == "" and config.OPENAI_API_KEY == ""

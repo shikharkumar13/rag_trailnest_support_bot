@@ -1,0 +1,9 @@
+# Safe defaults for the demo app.
+[client]
+showErrorDetails = false      # visitors never see Python tracebacks
+
+[browser]
+gatherUsageStats = false      # no usage data sent to Streamlit
+
+[server]
+headless = true               # skips Streamlit's first-run "Email:" prompt

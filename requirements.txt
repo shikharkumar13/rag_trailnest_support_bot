@@ -1,12 +1,12 @@
 # TrailNest support bot: tested on Python 3.12
 # Install:  python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt
 
-openai>=1.0                    # writes the answers (GPT)
-pinecone>=11.1.0               # vector DB: document index, integrated embedding, RRF, rerank
-langchain-text-splitters>=0.3  # RecursiveCharacterTextSplitter for long sections
-pypdf>=5.0                     # reads text out of PDF files
-python-dotenv>=1.0             # loads your API keys from .env
-streamlit>=1.40                # the web page (app.py)
-fpdf2>=2.7                     # only for scripts/make_manual_pdf.py (builds the sample PDF)
+openai>=3,<4                   # writes the answers (GPT)
+pinecone>=11.1,<12             # vector DB: document index, integrated embedding, RRF, rerank
+langchain-text-splitters>=0.3,<2  # RecursiveCharacterTextSplitter for long sections
+pypdf>=5.0,<8                  # reads text out of PDF files
+python-dotenv>=1.0,<2          # loads your API keys from .env
+streamlit>=1.40,<2             # the web page (app.py)
+fpdf2>=2.7,<3                  # only for scripts/make_manual_pdf.py (builds the sample PDF)
 
-pytest>=8.0                    # only needed to run the tests
+pytest>=8.0,<10                # only needed to run the tests
