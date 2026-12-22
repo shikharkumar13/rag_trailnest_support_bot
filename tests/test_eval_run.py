@@ -1,5 +1,6 @@
 import json
 
+import config
 import ingest
 import search
 from clients import Clients
@@ -35,7 +36,8 @@ def test_run_case_reuses_the_pipeline_passages_and_searches_other_modes_without_
     assert len(pc.calls) == 1          # only the pipeline used the (rate-limited) reranker
 
 
-def test_off_topic_case_only_runs_the_pipeline():
+def test_off_topic_case_only_runs_the_pipeline(monkeypatch):
+    monkeypatch.setattr(config, "MIN_SCORE", 0.5)   # pinned, so tuning config.py can't break this test
     clients = Clients(FakePinecone([(0, 0.01)]), FakeIndex([hx300()]), FakeLLM(rewrite_reply("poem please")))
     case = {"question": "poem please", "group": "off_topic", "expected_sources": [], "reference": None}
     row = run.run_case(case, clients)
