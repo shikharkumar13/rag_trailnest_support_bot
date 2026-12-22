@@ -36,9 +36,11 @@ def history_for_ai():
 def show_message(message, show_debug):
     with st.chat_message("assistant" if message["role"] == "model" else "user"):
         st.markdown(message["text"])
+        if message["role"] == "user" and message.get("notes"):
+            st.info(" ".join(message["notes"]))        # e.g. "Removed personal data from your question"
         if message.get("sources"):
             st.caption("Sources: " + "; ".join(message["sources"]))
-        if show_debug and message.get("notes"):
+        if show_debug and message["role"] == "model" and message.get("notes"):
             st.caption(" · ".join(message["notes"]))
         if message["role"] == "model" and not message.get("handoff"):
             message.setdefault("id", uuid.uuid4().hex)   # a stable key, even after old messages are trimmed
@@ -67,14 +69,23 @@ def handoff_form():
 
 def handle_question(question, clients, doc_type):
     check = safety.check_question(question)
-    for note in check.notes:
-        (st.info if check.allowed else st.warning)(note)
     if not check.allowed:
+        for note in check.notes:
+            st.warning(note)
         return
-    with st.spinner("Searching our help documents..."):
-        result = answer_question(check.text, history_for_ai(), clients, doc_type=doc_type)
+    with st.chat_message("user"):
+        st.markdown(check.text)
+    with st.chat_message("assistant"):
+        placeholder = st.empty()
+        # Streamed text appears a sentence at a time, each sentence checked first (see safety.SentenceStream).
+        stream = safety.SentenceStream(lambda text: placeholder.markdown(text + " ▌"))
+        with st.spinner("Searching our help documents..."):
+            result = answer_question(check.text, history_for_ai(), clients, doc_type=doc_type,
+                                     on_text=stream.feed)
+        stream.flush()
+    # Save the final, fully checked message; the rerun below replaces the streamed text with it.
     st.session_state.messages += [
-        {"role": "user", "text": check.text},
+        {"role": "user", "text": check.text, "notes": check.notes},
         {"role": "model", "text": safety.check_answer(result["answer"]), "sources": result["sources"],
          "notes": result["notes"], "handoff": result["handoff"], "question": check.text,
          "id": uuid.uuid4().hex},
