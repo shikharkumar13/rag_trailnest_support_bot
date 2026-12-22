@@ -59,7 +59,7 @@ The release notes mark full-text search and the Documents API as generally avail
 from pinecone import Pinecone, SchemaBuilder
 
 schema = (SchemaBuilder()
-          .add_string_field(name="chunk_text", full_text_search={"language": "en"},
+          .add_string_field(name="chunk_text", full_text_search={"language": "en", "stemming": True, "stop_words": True},
                             embed={"model": "llama-text-embed-v2"})
           .build())
 pc.indexes.create(name=config.INDEX_NAME, schema=schema)   # no deployment arg = serverless AWS us-east-1

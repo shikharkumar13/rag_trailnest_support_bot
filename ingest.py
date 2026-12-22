@@ -270,7 +270,9 @@ def open_index(pc):
         print(f"[ingest] Creating index '{config.INDEX_NAME}' (takes a minute the first time)...")
         schema = (SchemaBuilder()
                   .add_string_field(name="chunk_text",
-                                    full_text_search={"language": "en"},     # keyword search
+                                    # keyword search; stop_words drops "what", "the"... so they
+                                    # can't outscore real terms like "HX-300" (needs stemming)
+                                    full_text_search={"language": "en", "stemming": True, "stop_words": True},
                                     embed={"model": config.EMBED_MODEL})     # meaning search
                   .build())
         pc.indexes.create(name=config.INDEX_NAME, schema=schema)   # waits until the index is ready
