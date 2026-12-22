@@ -115,7 +115,7 @@ Run on 2026-12-22 with `SEARCH_MODE="hybrid"`, `CANDIDATES=10`, `TOP_K=4`, `USE_
 
 ```
 mode         hit@4     MRR   |  ctx precision  ctx recall
-          (hand-written: labels)   |         (RAGAS: LLM judge)
+          (hand-written)     |         (RAGAS: LLM judge)
 keyword       0.94    0.79   |           0.69        0.83
 vector        0.94    0.94   |           0.98        1.00
 hybrid        0.94    0.89   |           0.89        1.00
