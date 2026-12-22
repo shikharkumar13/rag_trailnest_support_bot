@@ -1,5 +1,7 @@
 # TrailNest Support Bot Implementation Plan
 
+> **Historical design notes.** Written before the code; the code and README are the source of truth.
+
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
 **Goal:** Build a beginner-friendly RAG customer-support bot for a fictional outdoor-gear shop ("TrailNest") that answers from the shop's documents with citations, hands off to a human when it can't, and teaches real-world RAG concepts, including a hand-written vs RAGAS evaluation comparison.

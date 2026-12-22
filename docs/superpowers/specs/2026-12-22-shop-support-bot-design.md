@@ -1,5 +1,7 @@
 # TrailNest Support Bot: Design Spec
 
+> **Historical design notes.** Written before the code; the code and README are the source of truth.
+
 **Date:** 2026-12-22
 **Status:** Approved design, awaiting spec review
 **Reference project:** https://github.com/shikharkumar13/rag_agent_simple (same style: small, readable, plain-Python files)
@@ -327,7 +329,7 @@ Tests cover:
 
 ## 16. Out of scope
 
-Order-status tool or any agent tool calling, logins, deployment, streaming replies, LangChain chains, more than one shop or language.
+Order-status tool or any agent tool calling, logins, deployment, streaming replies (added later: see 2026-12-22-streaming-diagram-audit-design.md), LangChain chains, more than one shop or language.
 
 ## 17. Success criteria
 

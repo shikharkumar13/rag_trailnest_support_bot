@@ -5,15 +5,33 @@ from the shop's own documents, cites where each fact came from, and hands the cu
 when it can't answer. It's small enough to read in an afternoon, and it covers most of the RAG
 techniques used in real products.
 
-```
-data/  ─ python ingest.py ─►  chunk + metadata ─►  ONE Pinecone index (Pinecone embeds the text)
+## How it works
 
-Customer question ─► safety ─► rewrite follow-ups ─► hybrid search (keyword + meaning, RRF)
-   ─► rerank ─► good enough? ── no ──► hand off: ticket for a person
-                    │ yes
-                    ▼
-   OpenAI answers with [1][2] citations ─► safety ─► 👍/👎 feedback
+```mermaid
+flowchart TD
+    subgraph once["Once: python ingest.py"]
+        D["data/ files<br/>md, csv, pdf"] --> C["chunk + metadata"] --> P[("Pinecone index<br/>embeds the text")]
+    end
+    Q["Customer question"] --> S{"safety check<br/>injection, personal data"}
+    S -- blocked --> X["ask to rephrase"]
+    S --> R["rewrite follow-ups<br/>spot hand-off cases"]
+    R -- "asked for a person,<br/>frustrated, needs an action" --> H
+    R --> HS["hybrid search<br/>keyword + meaning, RRF"]
+    P -.-> HS
+    HS -- "search down" --> H
+    HS --> RR["rerank"]
+    RR --> G{"good enough?<br/>score ≥ MIN_SCORE"}
+    G -- no --> H["🎫 hand off:<br/>ticket for a person"]
+    G -- yes --> A["OpenAI answers with citations<br/>streamed a sentence at a time,<br/>each sentence checked"]
+    A -- "not in the docs" --> H
+    A --> F["👍 / 👎 feedback"]
 ```
+
+- `ingest.py`: chunks the documents, adds metadata, uploads them. Pinecone embeds the text.
+- `safety.py`: blocks prompt injection, removes personal data, checks each streamed sentence.
+- `rag.py`: rewrites follow-ups, decides when to hand off, writes the answer with citations.
+- `search.py`: keyword and meaning search fused with RRF, then the reranker.
+- `handoff.py`: tickets for a person, and the 👍/👎 log. `app.py` and `main.py` are the two front ends.
 
 ## Quick start
 
@@ -26,6 +44,8 @@ python main.py                  # chat in the terminal
 python -m streamlit run app.py  # or chat in the browser
 pytest -q                       # tests: no keys, no network
 ```
+
+On Windows, create and activate the environment with `py -3.12 -m venv .venv` and `.venv\Scripts\activate`.
 
 Costs: Pinecone's free Starter plan covers everything. OpenAI usage is a few cents. The one limit to
 watch is Starter's **500 rerank requests a month**. With `USE_RERANK = True` each chat question uses 1
@@ -108,6 +128,29 @@ python ingest.py --rebuild                  # delete everything and upload again
 `--rebuild` deletes records, not the index, so it keeps the index's schema. To pick up a schema change in `ingest.py`, delete the index in the Pinecone console first, then run `python ingest.py`.
 
 Chat commands: `/clear` forgets the conversation, `quit` exits.
+
+## Streaming answers
+
+The web app shows the answer while OpenAI is still writing it, one sentence at a time.
+Each sentence goes through the same personal-data check as the finished answer before it appears
+(`safety.SentenceStream`), and the "not in the docs" signal is held back so it never flashes on screen
+(`rag.MarkerGuard`). When the answer is done, it is replaced by the final checked version with its sources.
+
+## Limits to know about
+
+- **Local demo only.** The web app has no login and no rate limit: anyone with the URL could use up your
+  OpenAI credit and rerank quota, and `tickets/` and `feedback.jsonl` would collect visitors' emails.
+  Add authentication and rate limits before you deploy it.
+- **Personal data:** emails, card numbers and phone numbers are removed (order numbers are kept).
+  Names, postal addresses and postcodes are not.
+- **Prompt injection:** the check catches common phrases, not every rewording. The real protection is that
+  the bot can't take actions, treats documents as data, and hands refunds and order changes to a person.
+- **Reranker quota:** after a quota or rate-limit error the reranker pauses for 10 minutes and both apps
+  say so, because the relevance cut-off can't apply without rerank scores.
+
+## License
+
+MIT: see [LICENSE](LICENSE).
 
 ## Results on the sample data
 
