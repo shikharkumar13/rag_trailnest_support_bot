@@ -22,7 +22,7 @@ flowchart TD
     HS --> RR["rerank"]
     RR --> G{"good enough?<br/>score ≥ MIN_SCORE"}
     G -- no --> H["🎫 hand off:<br/>ticket for a person"]
-    G -- yes --> A["OpenAI answers with citations<br/>streamed a sentence at a time,<br/>each sentence checked"]
+    G -- yes --> A["OpenAI answers with citations<br/>streamed a sentence at a time (web app),<br/>each sentence checked"]
     A -- "not in the docs" --> H
     A --> F["👍 / 👎 feedback"]
 ```
@@ -139,7 +139,7 @@ Each sentence goes through the same personal-data check as the finished answer b
 ## Limits to know about
 
 - **Local demo only.** The web app has no login and no rate limit: anyone with the URL could use up your
-  OpenAI credit and rerank quota, and `tickets/` and `feedback.jsonl` would collect visitors' emails.
+  OpenAI credit and rerank quota, `tickets/` would collect visitors' emails, and `feedback.jsonl` their questions.
   Add authentication and rate limits before you deploy it.
 - **Personal data:** emails, card numbers and phone numbers are removed (order numbers are kept).
   Names, postal addresses and postcodes are not.
