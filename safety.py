@@ -38,7 +38,7 @@ INJECTION_PHRASES = [
 # Personal data hidden before it reaches the AI or chat history.
 # ORDER MATTERS: the longest pattern runs first, so a card number isn't half-matched as a phone number.
 PII_PATTERNS = [
-    ("CARD", re.compile(r"\b\d(?:[ -]?\d){12,15}\b")),     # 13-16 digits, maybe spaced
+    ("CARD", re.compile(r"\b\d(?:[\s-]?\d){12,15}\b")),    # 13-16 digits, maybe spaced or split by a line break
     ("EMAIL", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")),
     ("PHONE", re.compile(r"(?:\+|\()?\b\d(?:\)?[\s-]?\(?\d){9,13}\b")),   # 10-14 digits; spaces, dashes, (0161)
 ]
@@ -95,7 +95,9 @@ def check_answer(text):
 
 # ---------------------------------------------------------------- Streaming
 
-SENTENCE_END = re.compile(r"[.!?](?=\s)|\n")   # "7.95" is not a sentence end: no space after the dot
+# Only . ! ? followed by a space end a sentence. A line break can fall inside a phone or card number,
+# so newlines do not count, and "7.95" is not a sentence end either (no space after the dot).
+SENTENCE_END = re.compile(r"[.!?](?=\s)")
 
 
 class SentenceStream:
