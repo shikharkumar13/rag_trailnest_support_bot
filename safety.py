@@ -3,6 +3,7 @@ Guardrails: simple checks on what goes IN to the AI and what comes OUT.
 
     check_question(text)  ->  block it, or clean it, before we spend an AI call
     check_answer(text)    ->  never show an empty or leaky answer
+    SentenceStream(show)  ->  show a streamed answer a sentence at a time, each one checked
 
 (Named safety.py, not guardrails.py: a file named like an installable library would hide that library.)
 """
@@ -39,7 +40,7 @@ INJECTION_PHRASES = [
 PII_PATTERNS = [
     ("CARD", re.compile(r"\b\d(?:[ -]?\d){12,15}\b")),     # 13-16 digits, maybe spaced
     ("EMAIL", re.compile(r"[\w.+-]+@[\w-]+\.[\w.-]+")),
-    ("PHONE", re.compile(r"\+?\b(?:\d[\s-]?){9,13}\d\b")),
+    ("PHONE", re.compile(r"(?:\+|\()?\b\d(?:\)?[\s-]?\(?\d){9,13}\b")),   # 10-14 digits; spaces, dashes, (0161)
 ]
 
 # Order numbers (TN- + 10 digits) look like phone numbers to the pattern above, but support
@@ -90,3 +91,38 @@ def check_answer(text):
         return "Sorry, I couldn't produce a proper answer. Please try rephrasing."
     clean, _ = redact_pii(text)     # documents can contain personal data too
     return clean
+
+
+# ---------------------------------------------------------------- Streaming
+
+SENTENCE_END = re.compile(r"[.!?](?=\s)|\n")   # "7.95" is not a sentence end: no space after the dot
+
+
+class SentenceStream:
+    """Show a streamed answer a sentence at a time, each sentence checked before it appears.
+
+    Text is released only up to the last finished sentence, so an email address or phone number
+    is never split between two releases, and redact_pii sees it whole.
+    """
+
+    def __init__(self, show):
+        self.show = show        # show(text_so_far) puts the checked text on screen
+        self.buffer = ""        # received, not yet shown
+        self.text = ""          # checked and shown so far
+
+    def feed(self, piece):
+        self.buffer += piece
+        ends = [m.end() for m in SENTENCE_END.finditer(self.buffer)]
+        if ends:
+            self._release(self.buffer[:ends[-1]])
+            self.buffer = self.buffer[ends[-1]:]
+
+    def flush(self):
+        if self.buffer:
+            self._release(self.buffer)
+            self.buffer = ""
+
+    def _release(self, piece):
+        clean, _ = redact_pii(piece)
+        self.text += clean
+        self.show(self.text)
