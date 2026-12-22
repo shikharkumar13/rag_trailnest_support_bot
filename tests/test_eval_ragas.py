@@ -53,3 +53,13 @@ def test_combine_gives_mean_and_spread():
 def test_nan_becomes_none():
     assert ragas_eval.value(SimpleNamespace(value=float("nan"))) is None
     assert ragas_eval.value(SimpleNamespace(value=0.5)) == 0.5
+
+
+def test_cancelled_calls_count_as_failures():
+    assert ragas_eval.value(asyncio.CancelledError()) is None
+
+
+def test_repeat_must_be_at_least_one(monkeypatch):
+    monkeypatch.setattr("sys.argv", ["ragas_eval", "--repeat", "0"])
+    with pytest.raises(SystemExit):
+        ragas_eval.main()

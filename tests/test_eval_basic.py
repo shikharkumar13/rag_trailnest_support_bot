@@ -53,6 +53,14 @@ def test_judge_failure_gives_none():
     assert basic.judge_faithful(FakeLLM("not json"), on_topic_row()) is None
 
 
+def test_judge_returns_none_even_if_the_row_is_broken():
+    assert basic.judge_faithful(FakeLLM(), {"query": "q"}) is None   # no "modes" key
+
+
+def test_hit_label_follows_k():
+    assert basic.HIT == f"hit@{basic.K}"
+
+
 def test_handed_off_answers_are_not_judged():
     scores = basic.score_case(on_topic_row(handoff="not_in_docs"), FakeLLM())["scores"]
     assert "answer/faithful" not in scores

@@ -17,10 +17,11 @@ import sys
 import config
 import prompts
 import rag
-from evals.run import MODES, RUN_FILE, warnings
+from evals.run import MODES, RUN_FILE, run_warnings
 
 BASIC_FILE = RUN_FILE.parent / "basic.json"
 K = 4
+HIT = f"hit@{K}"      # the label used in scores and reports
 GROUP_ORDER = ["all", "exact_sku", "paraphrase", "rule_plus_exception", "archived_trap", "follow_up"]
 
 
@@ -42,9 +43,9 @@ def reciprocal_rank(passages, expected):
 
 def judge_faithful(llm, row):
     """1.0 if the judge says every claim is supported, 0.0 if not, None if the judge failed."""
-    prompt = prompts.JUDGE_PROMPT.format(context=rag.format_passages(row["modes"]["pipeline"]),
-                                         question=row["query"], answer=row["answer"])
     try:
+        prompt = prompts.JUDGE_PROMPT.format(context=rag.format_passages(row["modes"]["pipeline"]),
+                                             question=row["query"], answer=row["answer"])
         verdict = json.loads(rag.ask_llm(llm, prompts.JUDGE_SYSTEM, [{"role": "user", "text": prompt}], want_json=True))
         return 1.0 if verdict["supported"] is True else 0.0
     except Exception:
@@ -58,7 +59,7 @@ def score_case(row, llm=None):
     else:
         for mode in MODES:
             found = row["modes"].get(mode, [])
-            scores[f"{mode}/hit@4"] = hit_at_k(found, row["expected_sources"])
+            scores[f"{mode}/{HIT}"] = hit_at_k(found, row["expected_sources"])
             scores[f"{mode}/mrr"] = reciprocal_rank(found, row["expected_sources"])
         if llm is not None and row["handoff"] is None and row["modes"].get("pipeline"):
             scores["answer/faithful"] = judge_faithful(llm, row)
@@ -89,12 +90,12 @@ def summarise(per_case):
 
 
 def print_report(summary, rows=(), judge=None):
-    print(f"\n{'group':22}{'mode':10}{'hit@4':>7}{'MRR':>7}")
+    print(f"\n{'group':22}{'mode':10}{HIT:>7}{'MRR':>7}")
     for group in GROUP_ORDER:
         row = summary.get(group, {})
         for mode in MODES:
-            if f"{mode}/hit@4" in row:
-                print(f"{group:22}{mode:10}{row[f'{mode}/hit@4']:>7.2f}{row[f'{mode}/mrr']:>7.2f}")
+            if f"{mode}/{HIT}" in row:
+                print(f"{group:22}{mode:10}{row[f'{mode}/{HIT}']:>7.2f}{row[f'{mode}/mrr']:>7.2f}")
         print()
     overall = summary.get("all", {})
     if "answer/faithful" in overall:
@@ -103,7 +104,7 @@ def print_report(summary, rows=(), judge=None):
         print(f"judged {judge['judged']}/{judge['answers']} answers ({judge['failures']} judge failures)")
     if "handoff/ok" in overall:
         print(f"Off-topic questions and requests for a person handed off: {overall['handoff/ok']:.0%}")
-    for line in warnings(rows):
+    for line in run_warnings(rows):
         print(f"WARNING: {line}")
 
 

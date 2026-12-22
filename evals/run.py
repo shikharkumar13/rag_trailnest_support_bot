@@ -59,7 +59,7 @@ def run_all(cases, clients):
     return rows
 
 
-def warnings(rows):
+def run_warnings(rows):
     """Lines telling the reader the results are not what they look like (empty list = all fine)."""
     lines = []
     good = [row for row in rows if "error" not in row]
@@ -67,7 +67,8 @@ def warnings(rows):
     if skipped:
         lines.append(f"rerank skipped on {skipped}/{len(good)} questions — pipeline results do not reflect rerank")
     if len(good) < len(rows):
-        lines.append(f"{len(rows) - len(good)} questions failed")
+        failed = len(rows) - len(good)
+        lines.append(f"{failed} {'question' if failed == 1 else 'questions'} failed")
     return lines
 
 
@@ -87,9 +88,9 @@ def main():
         "created": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "settings": {name: getattr(config, name) for name in SETTINGS},
         "cases": rows,
-    }, indent=2), encoding="utf-8")
+    }, indent=2, ensure_ascii=False), encoding="utf-8")   # ensure_ascii=False keeps "£" readable
     print(f"[run] Saved {len(rows)} results to evals/runs/latest.json. Next: python -m evals.basic")
-    for line in warnings(rows):
+    for line in run_warnings(rows):
         print(f"[run] WARNING: {line}")
 
 

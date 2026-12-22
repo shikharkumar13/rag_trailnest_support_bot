@@ -26,3 +26,15 @@ def test_faithfulness_disagreement_is_flagged():
 
 def test_questions_missing_from_ragas_are_ignored():
     assert compare.find_disagreements([case({"pipeline/hit@4": 1.0}, "only basic")], []) == []
+
+
+def test_header_rows_line_up(capsys, monkeypatch, tmp_path):
+    import json
+    monkeypatch.setattr(compare, "BASIC_FILE", tmp_path / "b.json")
+    monkeypatch.setattr(compare, "RAGAS_FILE", tmp_path / "r.json")
+    for f in (compare.BASIC_FILE, compare.RAGAS_FILE):
+        f.write_text(json.dumps({"settings": {}, "per_case": [case({"pipeline/hit@4": 1.0, "pipeline/mrr": 1.0,
+                                                                     "pipeline/context_recall": 1.0})]}))
+    compare.main()
+    lines = [l for l in capsys.readouterr().out.splitlines() if "|" in l]
+    assert len({l.index("|") for l in lines}) == 1      # every table row has its "|" in the same column

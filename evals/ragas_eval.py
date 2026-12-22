@@ -47,7 +47,7 @@ def make_judges():
 
 def value(result):
     """The score as a float. A failed call or a NaN score becomes None, so it can't spoil averages."""
-    if isinstance(result, Exception):
+    if isinstance(result, BaseException):   # includes asyncio.CancelledError
         return None
     score = float(result.value)
     return None if math.isnan(score) else score
@@ -125,6 +125,8 @@ def main():
     parser = argparse.ArgumentParser(description="Score the saved run with RAGAS.")
     parser.add_argument("--repeat", type=int, default=1, help="score N times to see judge randomness")
     args = parser.parse_args()
+    if args.repeat < 1:
+        parser.error("--repeat must be 1 or more")
     if importlib.util.find_spec("ragas") is None:
         sys.exit("Needs ragas. Install it once with:  pip install -r requirements-eval.txt")
     if not config.OPENAI_API_KEY:

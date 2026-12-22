@@ -14,9 +14,11 @@ Disagreements are the interesting part. Each one teaches what a metric can't see
 import json
 import sys
 
-from evals.basic import BASIC_FILE, summarise
+from evals.basic import BASIC_FILE, HIT, summarise
 from evals.ragas_eval import RAGAS_FILE
 from evals.run import MODES
+
+AGREE_AT = 0.5   # context recall at or above this counts as "the passages contain the answer"
 
 
 def find_disagreements(basic_cases, ragas_cases):
@@ -27,17 +29,17 @@ def find_disagreements(basic_cases, ragas_cases):
         if r is None:
             continue
         for mode in MODES:
-            hit, recall = b["scores"].get(f"{mode}/hit@4"), r["scores"].get(f"{mode}/context_recall")
+            hit, recall = b["scores"].get(f"{mode}/{HIT}"), r["scores"].get(f"{mode}/context_recall")
             if hit is None or recall is None:
                 continue
-            if hit == 1.0 and recall < 0.5:
+            if hit == 1.0 and recall < AGREE_AT:
                 found.append({"question": b["question"], "mode": mode, "kind": "right file, wrong chunk",
-                              "detail": f"hit@4=1 but context recall={recall:.2f}"})
-            elif hit == 0.0 and recall >= 0.5:
+                              "detail": f"{HIT}=1 but context recall={recall:.2f}"})
+            elif hit == 0.0 and recall >= AGREE_AT:
                 found.append({"question": b["question"], "mode": mode, "kind": "answer in an unlabelled place",
-                              "detail": f"hit@4=0 but context recall={recall:.2f}"})
+                              "detail": f"{HIT}=0 but context recall={recall:.2f}"})
         mine, theirs = b["scores"].get("answer/faithful"), r["scores"].get("answer/faithfulness")
-        if mine is not None and theirs is not None and (mine == 1.0) != (theirs >= 0.5):
+        if mine is not None and theirs is not None and (mine == 1.0) != (theirs >= AGREE_AT):
             found.append({"question": b["question"], "mode": "answer", "kind": "faithfulness judges disagree",
                           "detail": f"basic judge={'supported' if mine == 1.0 else 'unsupported'}, "
                                     f"RAGAS faithfulness={theirs:.2f}"})
@@ -56,10 +58,10 @@ def main():
     b, r = summarise(basic["per_case"])["all"], summarise(ragas["per_case"])["all"]
 
     print(f"\nSettings: {basic['settings']}\n")
-    print(f"{'mode':10}{'hit@4':>8}{'MRR':>8}   |{'ctx precision':>15}{'ctx recall':>12}")
-    print(f"{'':10}{'(hand-written: labels)':>16}   |{'(RAGAS: LLM judge)':>27}")
+    print(f"{'mode':10}{HIT:>8}{'MRR':>8}   |{'ctx precision':>15}{'ctx recall':>12}")
+    print(f"{'':10}{'(hand-written)':<16}   |{'(RAGAS: LLM judge)':>27}")
     for mode in MODES:
-        print(f"{mode:10}{show(b.get(f'{mode}/hit@4')):>8}{show(b.get(f'{mode}/mrr')):>8}   |"
+        print(f"{mode:10}{show(b.get(f'{mode}/{HIT}')):>8}{show(b.get(f'{mode}/mrr')):>8}   |"
               f"{show(r.get(f'{mode}/context_precision')):>15}{show(r.get(f'{mode}/context_recall')):>12}")
     print(f"\nAnswers: basic judge says supported {show(b.get('answer/faithful'))}   "
           f"RAGAS faithfulness {show(r.get('answer/faithfulness'))}   "
