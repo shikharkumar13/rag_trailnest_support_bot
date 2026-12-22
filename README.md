@@ -52,7 +52,7 @@ in `config.py` to save them. After editing `.env`, restart Streamlit: it keeps i
 |---|---|
 | `returns_policy.md` | the rule (30 days) and its exceptions (used sleeping bags, Final sale) sit in different chunks |
 | `returns_policy_2024.md` | **archived** old policy that says 60 days: only the metadata filter keeps it out |
-| `products.csv` | `HX-200` vs `HX-300`: meaning search confuses them, keyword search doesn't |
+| `products.csv` | `HX-200` vs `HX-300`: near-identical rows. Textbook says meaning search mixes them up and keyword search doesn't. Test it yourself (see Results) |
 | `warranty.md`, the PDF manual | paraphrases ("my zip is stuck") that keyword search misses |
 | `faq.md` | repeats the 30-day rule, so the eval labels miss it (see evals) |
 
@@ -62,9 +62,9 @@ in `config.py` to save them. After editing `.env`, restart Streamlit: it keeps i
 
 1. `EXCLUDE_ARCHIVED = False`: ask "How long do I have to return something?" and watch "60 days" creep in. The `archived_trap` scores drop.
 2. `USE_RERANK = False`: the `pipeline` MRR drops, and off-topic questions are no longer cut off by score; only the AI's `NOT_IN_DOCS` reply catches them.
-3. Compare the search modes: `evals.run` always scores `keyword`, `vector` and `hybrid` as search-only rows, whatever `SEARCH_MODE` says, so you can already see keyword win on `exact_sku`, vector win on `paraphrase`, and hybrid do well on both. `SEARCH_MODE` only changes the `pipeline` row: set it to `"keyword"`, then `"vector"`, and watch that row follow.
+3. Compare the search modes: `evals.run` always scores `keyword`, `vector` and `hybrid` as search-only rows, whatever `SEARCH_MODE` says, so you can already compare them on `exact_sku` (the textbook winner is keyword; see Results for what actually happened), `paraphrase` (vector wins) and both together (hybrid). `SEARCH_MODE` only changes the `pipeline` row: set it to `"keyword"`, then `"vector"`, and watch that row follow.
 4. `CHUNK_SIZE = 200` (then `python ingest.py --rebuild`): smaller chunks split rules from their exceptions.
-5. `MIN_SCORE = 0.8`: more hand-offs, including questions the bot could have answered. Too low, and it answers off-topic questions.
+5. `MIN_SCORE = 0.8` (the tuned value is 0.01): more hand-offs, including questions the bot could have answered. Too low, and it answers off-topic questions.
 
 ## Evaluation: hand-written metrics vs RAGAS
 
@@ -106,3 +106,34 @@ python ingest.py --rebuild                  # delete everything and upload again
 ```
 
 Chat commands: `/clear` forgets the conversation, `quit` exits.
+
+## Results on the sample data
+
+Run on 2026-12-22 with `SEARCH_MODE="hybrid"`, `CANDIDATES=10`, `TOP_K=4`, `USE_RERANK=True`, `MIN_SCORE=0.01`, `EXCLUDE_ARCHIVED=True`, `CHUNK_SIZE=800`, `gpt-4.1-mini`, `llama-text-embed-v2` and `bge-reranker-v2-m3` (23 questions; RAGAS run twice).
+
+```
+mode         hit@4     MRR   |  ctx precision  ctx recall
+          (hand-written: labels)   |         (RAGAS: LLM judge)
+keyword       0.94    0.79   |           0.69        0.83
+vector        0.94    0.94   |           0.98        1.00
+hybrid        0.94    0.89   |           0.89        1.00
+pipeline      1.00    1.00   |           0.99        1.00
+
+Answers: basic judge says supported  1.00   RAGAS faithfulness  0.97   RAGAS answer relevance  0.83
+
+Where they disagree (4):
+  [keyword ] right file, wrong chunk         hit@4=1 but context recall=0.00        Can I pay with PayPal?
+  [keyword ] right file, wrong chunk         hit@4=1 but context recall=0.00        How long is its warranty?
+  [vector  ] answer in an unlabelled place   hit@4=0 but context recall=1.00        How long is its warranty?
+  [hybrid  ] answer in an unlabelled place   hit@4=0 but context recall=1.00        How long is its warranty?
+```
+
+What we learned:
+
+- **The full pipeline (hybrid + rerank) is the only mode that gets every question right.** Each single search mode misses at least one.
+- **Vector search beat keyword search even on exact product codes** (`exact_sku` MRR: vector 1.00, keyword 0.88). That's the opposite of the textbook answer. A modern embedding model tells `HX-200` from `HX-300` on this small catalogue. Keyword search slipped because "What does the HX-300 weigh?" shares the words *what* and *does* with the warranty heading "What is not covered… does not cover". Pinecone's English stop-word list doesn't include those two words. Keyword search still matters for codes when the catalogue is big or the codes are unusual, so measure on your own data.
+- **Vector search won on paraphrases**, as expected (`paraphrase` MRR: vector 1.00, keyword 0.70).
+- **The cut-off had to be tuned.** At the starting value of 0.3, three real questions (next-day delivery, a sale jacket, import duties) were handed to a person: the right passage was found, but its rerank score was only 0.02–0.04. Off-topic questions top out at about 0.0001, so `MIN_SCORE` went down to 0.01. After that every real question was answered, and every off-topic question and request for a person was still handed off.
+- **The archived 2024 policy (60 days) never leaked into an answer.**
+- **The two eval methods disagree in ways you can learn from.** Hand-written hit@4 counts the right *file*; RAGAS checks whether the *chunk* holds the answer. The RAGAS judge barely varied between runs (largest spread 0.08).
+
