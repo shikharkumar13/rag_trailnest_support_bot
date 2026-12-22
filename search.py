@@ -4,7 +4,8 @@ STEP 2 OF RAG: find the passages that answer a question.
     hybrid search (keyword + meaning, fused by Pinecone)  ->  rerank  ->  top passages
 
 Why both kinds of search?
-    keyword ("text")  finds exact words: "HX-300" never gets confused with "HX-200"
+    keyword ("text")  finds exact words, like the product code "HX-300". Other shared words count
+                      too, so it can still rank the wrong passage first (see Results in README.md)
     meaning ("embed") finds paraphrases: "my zip is stuck" matches "Zip keeps sticking"
 Pinecone runs both and merges them with Reciprocal Rank Fusion (RRF): a passage ranked
 high in either list ends up high in the merged list.

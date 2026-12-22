@@ -30,6 +30,14 @@ def test_long_section_is_split_and_every_piece_keeps_the_header():
     assert all(text.startswith(header) and len(text) <= 300 + len(header) for _, text in chunks)
 
 
+def test_the_care_guide_shows_long_section_splitting():
+    records = ingest.load_file(DATA / "manuals" / "sb10_care_guide.md")
+    washing = [r for r in records if r["section"] == "Washing and drying"]
+    assert len(washing) > 1      # longer than CHUNK_SIZE, so it is split
+    assert all(r["chunk_text"].startswith("SB-10 Summit Down Bag Care Guide › Washing and drying\n") for r in washing)
+    assert {(r["doc_type"], r["sku"]) for r in records} == {("manual", "SB-10")}
+
+
 def test_product_row_becomes_one_sentence():
     row = {"sku": "HX-200", "name": "Trail Tent 2", "category": "tents", "price": "189",
            "colour": "green", "weight_kg": "2.1", "description": "Two-person tent."}
@@ -73,7 +81,7 @@ def test_archived_status_is_carried_into_records():
 def test_data_files_finds_every_document():
     names = {p.name for p in ingest.data_files()}
     assert names == {"faq.md", "returns_policy.md", "returns_policy_2024.md", "shipping.md",
-                     "warranty.md", "products.csv", "hx200_tent_manual.pdf"}
+                     "warranty.md", "products.csv", "hx200_tent_manual.pdf", "sb10_care_guide.md"}
 
 
 def test_no_record_has_empty_text():   # Pinecone rejects an empty embed field with a 400

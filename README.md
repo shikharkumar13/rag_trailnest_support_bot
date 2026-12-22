@@ -74,6 +74,7 @@ in `config.py` to save them. After editing `.env`, restart Streamlit: it keeps i
 | `returns_policy_2024.md` | **archived** old policy that says 60 days: only the metadata filter keeps it out |
 | `products.csv` | `HX-200` vs `HX-300`: near-identical rows. Textbook says meaning search mixes them up and keyword search doesn't. Test it yourself (see Results) |
 | `warranty.md`, the PDF manual | paraphrases ("my zip is stuck") that keyword search misses |
+| `manuals/sb10_care_guide.md` | its washing section is longer than `CHUNK_SIZE`, so it is split into pieces that each keep the heading |
 | `faq.md` | repeats the 30-day rule, so the eval labels miss it (see evals) |
 
 ## Five experiments (change one line in `config.py`, then re-run `python -m evals.run`, then `python -m evals.basic`)
@@ -154,7 +155,7 @@ MIT: see [LICENSE](LICENSE).
 
 ## Results on the sample data
 
-Run on 2026-12-22 with `SEARCH_MODE="hybrid"`, `CANDIDATES=10`, `TOP_K=4`, `USE_RERANK=True`, `MIN_SCORE=0.01`, `EXCLUDE_ARCHIVED=True`, `CHUNK_SIZE=800`, `gpt-4.1-mini`, `llama-text-embed-v2` and `bge-reranker-v2-m3` (23 questions; RAGAS run twice; after the stop-word and rewrite-prompt fixes found in the first live run).
+Run on 2026-12-22 with `SEARCH_MODE="hybrid"`, `CANDIDATES=10`, `TOP_K=4`, `USE_RERANK=True`, `MIN_SCORE=0.01`, `EXCLUDE_ARCHIVED=True`, `CHUNK_SIZE=800`, `gpt-4.1-mini`, `llama-text-embed-v2` and `bge-reranker-v2-m3` (23 questions; RAGAS run twice; after the stop-word and rewrite-prompt fixes found in the first live run). `manuals/sb10_care_guide.md` was added after this run, so these scores do not include it.
 
 ```
 mode         hit@4     MRR   |  ctx precision  ctx recall
