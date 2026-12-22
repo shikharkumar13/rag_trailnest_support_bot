@@ -63,3 +63,11 @@ def test_every_hand_off_reason_has_a_reply():
     import prompts
     reasons = {v for k, v in vars(handoff).items() if k.isupper() and isinstance(v, str)}
     assert reasons == set(prompts.HANDOFF_REPLIES)
+
+
+def test_a_taken_ticket_id_moves_on_to_the_next_free_one(tmp_path, monkeypatch):
+    (tmp_path / "T-0001.json").write_text("someone else's ticket")
+    ids = iter(["T-0001", "T-0002"])            # the first id was grabbed by another session
+    monkeypatch.setattr(handoff, "next_ticket_id", lambda folder: next(ids))
+    assert handoff.create_ticket(handoff.NOT_IN_DOCS, [], None, tmp_path) == "T-0002"
+    assert (tmp_path / "T-0001.json").read_text() == "someone else's ticket"

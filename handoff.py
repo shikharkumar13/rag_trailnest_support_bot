@@ -34,13 +34,18 @@ def create_ticket(reason, conversation, email=None, folder=None):
     """Save a ticket for the support team. The email lives ONLY here, never in prompts or history."""
     folder = folder or config.TICKETS_DIR
     folder.mkdir(parents=True, exist_ok=True)
-    ticket_id = next_ticket_id(folder)
-    ticket = {"id": ticket_id, "created": now(), "reason": reason,
-              "conversation": conversation, "email": email}
-    # mode "x" fails (FileExistsError) instead of overwriting an existing ticket
-    with (folder / f"{ticket_id}.json").open("x", encoding="utf-8") as f:
-        f.write(json.dumps(ticket, indent=2))
-    return ticket_id
+    for _ in range(5):   # another session may take the same id at the same moment: then try the next one
+        ticket_id = next_ticket_id(folder)
+        ticket = {"id": ticket_id, "created": now(), "reason": reason,
+                  "conversation": conversation, "email": email}
+        try:
+            # mode "x" fails (FileExistsError) instead of overwriting an existing ticket
+            with (folder / f"{ticket_id}.json").open("x", encoding="utf-8") as f:
+                f.write(json.dumps(ticket, indent=2))
+            return ticket_id
+        except FileExistsError:
+            continue
+    raise FileExistsError(f"No free ticket id in {folder}")
 
 
 def log_feedback(question, answer, sources, rating, path=None):
