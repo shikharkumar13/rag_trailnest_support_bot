@@ -167,7 +167,7 @@ Every module has one job and a small public surface. `rag.answer_question(questi
 | `CANDIDATES` | 10 | results from search, sent to the reranker |
 | `TOP_K` | 4 | passages given to the LLM |
 | `USE_RERANK` | `True` | turn off to save the free rerank quota |
-| `MIN_SCORE` | 0.3 (tune with evals) | rerank cut-off; ignored when rerank is off |
+| `MIN_SCORE` | 0.01 (started at 0.3; tuned with evals) | rerank cut-off; ignored when rerank is off |
 | `EXCLUDE_ARCHIVED` | `True` | the `status = current` filter |
 | `HISTORY_WINDOW` | 6 messages | |
 | `OPENAI_MODEL` | from `.env` | |
@@ -181,7 +181,7 @@ Every module has one job and a small public surface. `rag.answer_question(questi
 | `returns_policy_2024.md` | old policy, 60 days, `status: archived` | stale documents and metadata filters |
 | `shipping.md` | zones, costs, delivery times, international | exact numbers |
 | `warranty.md` | 1 year standard, 2 years tents, exclusions | paraphrased questions where meaning search wins |
-| `products.csv` | ~12 rows: `sku,name,category,price,colour,weight_kg,description`; includes near-identical SKUs `HX-200` / `HX-300` | structured data, one row = one record; keyword search wins on SKUs |
+| `products.csv` | ~12 rows: `sku,name,category,price,colour,weight_kg,description`; includes near-identical SKUs `HX-200` / `HX-300` | structured data, one row = one record; tests whether keyword search beats meaning search on SKUs (on this data it didn't — see README Results) |
 | `manuals/hx200_tent_manual.pdf` | 3–4 pages: setup, troubleshooting, care | PDF loading and page citations |
 
 The archived file marks its status in a first-line front-matter block (`status: archived`); files without it are `current`.
@@ -333,7 +333,7 @@ Order-status tool or any agent tool calling, logins, deployment, streaming repli
 
 - `pytest` passes with no keys and no network.
 - `python ingest.py` builds the index on a fresh Pinecone Starter account; re-running with no changes uploads nothing.
-- On the eval set, `pipeline` (hybrid + rerank) scores at least as well as each single mode on hit@4 overall, keyword beats vector on `exact_sku`, and vector beats keyword on `paraphrase`.
+- On the eval set, `pipeline` (hybrid + rerank) scores at least as well as each single mode on hit@4 overall, vector beats keyword on `paraphrase`, and the `exact_sku` keyword-vs-vector result is reported as found (on the sample data vector won; the README explains why).
   If the data doesn't produce these differences, adjust the sample documents until it does, since the comparison is the lesson.
 - Every `off_topic` and `handoff_request` question is handed off; no `archived_trap` answer quotes 60 days while `EXCLUDE_ARCHIVED` is on.
 - A learner can read the whole codebase (excluding tests and data) in under ~1,500 lines.

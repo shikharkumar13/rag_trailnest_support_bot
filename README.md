@@ -105,11 +105,13 @@ python ingest.py --search "HX-300 weight"   # what each search mode finds, with 
 python ingest.py --rebuild                  # delete everything and upload again
 ```
 
+`--rebuild` deletes records, not the index, so it keeps the index's schema. To pick up a schema change in `ingest.py`, delete the index in the Pinecone console first, then run `python ingest.py`.
+
 Chat commands: `/clear` forgets the conversation, `quit` exits.
 
 ## Results on the sample data
 
-Run on 2026-12-22 with `SEARCH_MODE="hybrid"`, `CANDIDATES=10`, `TOP_K=4`, `USE_RERANK=True`, `MIN_SCORE=0.01`, `EXCLUDE_ARCHIVED=True`, `CHUNK_SIZE=800`, `gpt-4.1-mini`, `llama-text-embed-v2` and `bge-reranker-v2-m3` (23 questions; RAGAS run twice).
+Run on 2026-12-22 with `SEARCH_MODE="hybrid"`, `CANDIDATES=10`, `TOP_K=4`, `USE_RERANK=True`, `MIN_SCORE=0.01`, `EXCLUDE_ARCHIVED=True`, `CHUNK_SIZE=800`, `gpt-4.1-mini`, `llama-text-embed-v2` and `bge-reranker-v2-m3` (23 questions; RAGAS run twice; after the stop-word and rewrite-prompt fixes found in the first live run).
 
 ```
 mode         hit@4     MRR   |  ctx precision  ctx recall
@@ -131,9 +133,9 @@ Where they disagree (4):
 What we learned:
 
 - **The full pipeline (hybrid + rerank) is the only mode that gets every question right.** Each single search mode misses at least one.
-- **Vector search beat keyword search even on exact product codes** (`exact_sku` MRR: vector 1.00, keyword 0.88). That's the opposite of the textbook answer. A modern embedding model tells `HX-200` from `HX-300` on this small catalogue. Keyword search slipped because "What does the HX-300 weigh?" shares the words *what* and *does* with the warranty heading "What is not covered… does not cover". Pinecone's English stop-word list doesn't include those two words. Keyword search still matters for codes when the catalogue is big or the codes are unusual, so measure on your own data.
+- **Vector search beat keyword search even on exact product codes** (`exact_sku` MRR: vector 1.00, keyword 0.88). That's the opposite of the textbook answer. A modern embedding model tells `HX-200` from `HX-300` on this small catalogue. Keyword search slipped because "What does the HX-300 weigh?" shares the words *what* and *does* with the warranty heading "What is not covered… does not cover". Stop-word removal doesn't catch them: a keyword search for just `what` still matched that heading (BM25 score 3.24), while `the` and `not` matched nothing. Keyword search still matters for codes when the catalogue is big or the codes are unusual, so measure on your own data.
 - **Vector search won on paraphrases**, as expected (`paraphrase` MRR: vector 1.00, keyword 0.70).
-- **The cut-off had to be tuned.** At the starting value of 0.3, three real questions (next-day delivery, a sale jacket, import duties) were handed to a person: the right passage was found, but its rerank score was only 0.02–0.04. Off-topic questions top out at about 0.0001, so `MIN_SCORE` went down to 0.01. After that every real question was answered, and every off-topic question and request for a person was still handed off.
+- **The cut-off had to be tuned.** At the starting value of 0.3, three real questions (next-day delivery, a sale jacket, import duties) were handed to a person: the right passage was found, but its rerank score was only 0.02–0.04. Off-topic questions top out at about 0.0001, so `MIN_SCORE` went down to 0.01, roughly halfway. After that every real question was answered, and every off-topic question and request for a person was still handed off. The margin is thin on the real-question side (the weakest real question scored 0.02, only 2× the cut-off), so re-tune when you add documents or questions. A wrong hand-off fails safe: it creates a ticket, not a wrong answer.
 - **The archived 2024 policy (60 days) never leaked into an answer.**
 - **The two eval methods disagree in ways you can learn from.** Hand-written hit@4 counts the right *file*; RAGAS checks whether the *chunk* holds the answer. The RAGAS judge barely varied between runs (largest spread 0.08).
 

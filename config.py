@@ -37,7 +37,7 @@ SEARCH_MODE = "hybrid"   # "hybrid" (keyword + meaning, fused by RRF), "vector" 
 CANDIDATES = 10          # results fetched from Pinecone and sent to the reranker
 TOP_K = 4                # passages the AI finally sees
 USE_RERANK = True        # turn off to save the free rerank quota
-MIN_SCORE = 0.01         # rerank score (0-1) below which we hand off. Tuned with evals/: off-topic tops out near 0.0001, real questions start near 0.02
+MIN_SCORE = 0.01         # rerank score (0-1) below which we hand off. Tuned with evals/: off-topic tops out near 0.0001, real questions start near 0.02 (thin margin on that side: re-tune when data changes)
 EXCLUDE_ARCHIVED = True  # filter out documents marked status: archived
 
 # ---------------------------------------------------------------- OpenAI
