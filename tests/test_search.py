@@ -104,3 +104,34 @@ def test_unknown_mode_gives_a_clear_error():
     import pytest
     with pytest.raises(ValueError, match="Unknown SEARCH_MODE 'fuzzy'"):
         search.score_clauses("q", "fuzzy")
+
+
+class QuotaError(Exception):
+    status = 429
+
+
+def test_a_quota_error_pauses_the_reranker_and_says_so():
+    pc = FakePinecone(error=QuotaError("monthly quota reached"))
+    passages, note = search.rerank(pc, "q", three_passages(), 2)
+    assert len(passages) == 2 and note.startswith(search.RERANK_SKIPPED)
+    assert "reranker paused" in search.rerank_warning()
+    search.rerank(pc, "q", three_passages(), 2)
+    assert len(pc.calls) == 1                     # the second question did not call the reranker
+
+
+def test_other_errors_do_not_pause_the_reranker():
+    pc = FakePinecone(error=ConnectionError("blip"))
+    search.rerank(pc, "q", three_passages(), 2)
+    search.rerank(pc, "q", three_passages(), 2)
+    assert len(pc.calls) == 2 and search.rerank_warning() is None
+
+
+def test_the_pause_ends_after_the_cool_down(monkeypatch):
+    monkeypatch.setattr(search, "RERANK_OFF_UNTIL", 1.0)   # long in the past
+    assert search.rerank_warning() is None
+
+
+def test_quota_errors_are_recognised():
+    assert search.looks_like_quota(QuotaError("x"))
+    assert search.looks_like_quota(Exception("Request failed: monthly rerank limit exceeded"))
+    assert not search.looks_like_quota(ConnectionError("network down"))

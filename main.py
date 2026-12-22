@@ -16,6 +16,7 @@ import handoff
 import memory
 import prompts
 import safety
+import search
 from clients import SetupError, connect
 from ingest import data_changed
 from rag import answer_question
@@ -59,6 +60,8 @@ def handle_question(question, history, clients):
         print("\n  Sources: " + "; ".join(result["sources"]))
     for note in result["notes"]:
         print(f"  [debug] {note}")
+    if warning := search.rerank_warning():
+        print(f"  Note: {warning}")
 
     history = memory.add_turn(history, check.text, answer)   # 4. remember (no email in here)
     if result["handoff"]:

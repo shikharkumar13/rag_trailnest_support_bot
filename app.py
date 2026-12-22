@@ -17,6 +17,7 @@ import config  # noqa: E402  (st.set_page_config must run first)
 import handoff  # noqa: E402
 import prompts  # noqa: E402
 import safety  # noqa: E402
+import search  # noqa: E402
 from clients import SetupError, connect  # noqa: E402
 from rag import answer_question  # noqa: E402
 
@@ -97,6 +98,8 @@ def main():
             st.success(f"AI: OpenAI ({config.OPENAI_MODEL})")
         else:
             st.warning("Offline mode (no OPENAI_API_KEY): answers are the matching passages.")
+        if warning := search.rerank_warning():
+            st.warning(warning)
         doc_type = DOC_TYPES[st.selectbox("Search in", list(DOC_TYPES))]
         show_debug = st.toggle("Show debug notes")
         if st.button("Clear conversation"):
