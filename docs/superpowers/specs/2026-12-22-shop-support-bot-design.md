@@ -222,7 +222,7 @@ Upsert in batches of 96. After upserting, poll `index.namespaces.describe` until
 - `hybrid_search(index, query, mode, filter, k)`: in `hybrid` mode, one `documents.search` with a `text` clause and
   an `embed` clause on `chunk_text`, plus `fusion={"type": "rrf"}`; `vector` and `keyword` modes send one clause.
   Returns plain dicts `{id, text, source, doc_type, score}`, so the rest of the code doesn't depend on Pinecone's types.
-- `rerank(pc, query, passages, top_n)`: `pc.inference.rerank(model="bge-reranker-v2-m3", rank_fields=["chunk_text"], return_documents=True, ...)`.
+- `rerank(pc, query, passages, top_n)`: `pc.inference.rerank(model="bge-reranker-v2-m3", rank_fields=["chunk_text"], return_documents=False, ...)`.
   If it raises an error (quota, rate limit, network), return the first `top_n` passages in search order and add the note `"rerank skipped (<error>)"`.
 - **Why the cut-off uses rerank scores:** RRF scores depend only on a result's position in each list, so they can't say "nothing matched".
   Rerank scores are relevance scores between 0 and 1. With rerank off there is no score cut-off; the `NOT_IN_DOCS` marker covers that case.

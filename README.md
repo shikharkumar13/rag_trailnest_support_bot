@@ -27,8 +27,11 @@ python -m streamlit run app.py  # or chat in the browser
 pytest -q                       # tests: no keys, no network
 ```
 
-Costs: Pinecone's free Starter plan covers everything (note its **500 rerank requests a month**:
-set `USE_RERANK = False` in `config.py` to save them). OpenAI usage is a few cents.
+Costs: Pinecone's free Starter plan covers everything. OpenAI usage is a few cents. The one limit to
+watch is Starter's **500 rerank requests a month**. With `USE_RERANK = True` each chat question uses 1
+(so does `python ingest.py --search`), and one `python -m evals.run` uses about 21 (its 23 questions,
+minus the 2 requests for a person that are handed off before any search). Set `USE_RERANK = False`
+in `config.py` to save them. After editing `.env`, restart Streamlit: it keeps its connections cached.
 
 ## Read the code in this order
 
@@ -53,11 +56,13 @@ set `USE_RERANK = False` in `config.py` to save them). OpenAI usage is a few cen
 | `warranty.md`, the PDF manual | paraphrases ("my zip is stuck") that keyword search misses |
 | `faq.md` | repeats the 30-day rule, so the eval labels miss it (see evals) |
 
-## Five experiments (change one line in `config.py`, then run the evals)
+## Five experiments (change one line in `config.py`, then re-run `python -m evals.run`, then `python -m evals.basic`)
+
+`evals.basic` only reads the answers saved by the last `evals.run`, so re-run `evals.run` after every change.
 
 1. `EXCLUDE_ARCHIVED = False`: ask "How long do I have to return something?" and watch "60 days" creep in. The `archived_trap` scores drop.
 2. `USE_RERANK = False`: the `pipeline` MRR drops, and off-topic questions are no longer cut off by score; only the AI's `NOT_IN_DOCS` reply catches them.
-3. `SEARCH_MODE = "keyword"`, then `"vector"`: keyword wins on `exact_sku`, vector wins on `paraphrase`, and hybrid is good at both.
+3. Compare the search modes: `evals.run` always scores `keyword`, `vector` and `hybrid` as search-only rows, whatever `SEARCH_MODE` says, so you can already see keyword win on `exact_sku`, vector win on `paraphrase`, and hybrid do well on both. `SEARCH_MODE` only changes the `pipeline` row: set it to `"keyword"`, then `"vector"`, and watch that row follow.
 4. `CHUNK_SIZE = 200` (then `python ingest.py --rebuild`): smaller chunks split rules from their exceptions.
 5. `MIN_SCORE = 0.8`: more hand-offs, including questions the bot could have answered. Too low, and it answers off-topic questions.
 
@@ -71,6 +76,11 @@ python -m evals.ragas_eval          # RAGAS: context precision/recall, faithfuln
 python -m evals.ragas_eval --repeat 3   # how much do judge scores wobble between runs?
 python -m evals.compare             # side by side, plus where they disagree
 ```
+
+Both `evals.run` and `evals.basic` print a warning if the reranker was skipped on some questions
+(`rerank skipped on N/M questions`: the `pipeline` row then does not reflect rerank), and
+`evals.run` says how many questions crashed (they are saved as error rows and skipped when scoring).
+`evals.basic` also prints `judged X/Y answers (Z judge failures)` so a flaky judge is visible.
 
 | | Hand-written (`basic.py`) | RAGAS (`ragas_eval.py`) |
 |---|---|---|
