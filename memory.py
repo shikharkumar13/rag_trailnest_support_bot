@@ -18,9 +18,10 @@ def load_history(path=None):
     """The saved conversation, or [] if there is none (or the file is broken)."""
     path = path or config.HISTORY_FILE
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return []
+    return data if isinstance(data, list) else []
 
 
 def save_history(history, path=None):

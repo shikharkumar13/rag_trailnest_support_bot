@@ -18,6 +18,7 @@ import argparse
 import asyncio
 import importlib.util
 import json
+import math
 import os
 import sys
 
@@ -45,7 +46,11 @@ def make_judges():
 
 
 def value(result):
-    return None if isinstance(result, Exception) else float(result.value)
+    """The score as a float. A failed call or a NaN score becomes None, so it can't spoil averages."""
+    if isinstance(result, Exception):
+        return None
+    score = float(result.value)
+    return None if math.isnan(score) else score
 
 
 async def score_case(judges, row):

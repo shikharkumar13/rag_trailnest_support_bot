@@ -39,3 +39,10 @@ def test_clear_history(tmp_path):
     path = tmp_path / "h.json"
     path.write_text("[]")
     assert memory.clear_history(path) == [] and not path.exists()
+
+
+def test_history_that_is_not_a_list_gives_empty_history(tmp_path):
+    for text in ("{}", "null"):
+        path = tmp_path / "odd.json"
+        path.write_text(text)
+        assert memory.load_history(path) == []

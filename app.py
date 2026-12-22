@@ -7,6 +7,8 @@ Same pipeline as main.py. Differences: each visitor's conversation lives in thei
 session (st.session_state), there's a doc-type filter in the sidebar, and feedback is a 👍/👎 button.
 """
 
+import uuid
+
 import streamlit as st
 
 st.set_page_config(page_title="TrailNest Support", page_icon="🏕️")
@@ -30,7 +32,7 @@ def history_for_ai():
     return [{"role": m["role"], "text": m["text"]} for m in st.session_state.messages][-config.HISTORY_WINDOW:]
 
 
-def show_message(n, message, show_debug):
+def show_message(message, show_debug):
     with st.chat_message("assistant" if message["role"] == "model" else "user"):
         st.markdown(message["text"])
         if message.get("sources"):
@@ -38,7 +40,8 @@ def show_message(n, message, show_debug):
         if show_debug and message.get("notes"):
             st.caption(" · ".join(message["notes"]))
         if message["role"] == "model" and not message.get("handoff"):
-            rating = st.feedback("thumbs", key=f"feedback-{n}")    # 0 = 👎, 1 = 👍
+            message.setdefault("id", uuid.uuid4().hex)   # a stable key, even after old messages are trimmed
+            rating = st.feedback("thumbs", key=f"feedback-{message['id']}")    # 0 = 👎, 1 = 👍
             if rating is not None and not message.get("rated"):
                 handoff.log_feedback(message["question"], message["text"], message.get("sources", []),
                                      "up" if rating == 1 else "down")
@@ -71,7 +74,8 @@ def handle_question(question, clients, doc_type):
     st.session_state.messages += [
         {"role": "user", "text": check.text},
         {"role": "model", "text": safety.check_answer(result["answer"]), "sources": result["sources"],
-         "notes": result["notes"], "handoff": result["handoff"], "question": check.text},
+         "notes": result["notes"], "handoff": result["handoff"], "question": check.text,
+         "id": uuid.uuid4().hex},
     ]
     st.session_state.messages = st.session_state.messages[-config.MAX_SAVED_MESSAGES:]
     st.session_state.pending_handoff = result["handoff"]
@@ -100,8 +104,8 @@ def main():
 
     st.title("🏕️ TrailNest Support")
     st.caption("Ask about orders, returns, shipping, warranty or our products.")
-    for n, message in enumerate(st.session_state.messages):
-        show_message(n, message, show_debug)
+    for message in st.session_state.messages:
+        show_message(message, show_debug)
     if st.session_state.pending_handoff:
         handoff_form()
     if ticket_id := st.session_state.pop("last_ticket", None):

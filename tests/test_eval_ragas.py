@@ -48,3 +48,8 @@ def test_combine_gives_mean_and_spread():
     [case] = ragas_eval.combine([first, second])
     assert case["scores"]["x"] == pytest.approx(0.4) and case["spread"]["x"] == pytest.approx(0.4)
     assert case["scores"]["y"] is None and case["spread"]["y"] is None
+
+
+def test_nan_becomes_none():
+    assert ragas_eval.value(SimpleNamespace(value=float("nan"))) is None
+    assert ragas_eval.value(SimpleNamespace(value=0.5)) == 0.5
