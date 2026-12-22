@@ -38,7 +38,7 @@ def make_judges():
     from ragas.llms import llm_factory
     from ragas.metrics.collections import AnswerRelevancy, ContextPrecision, ContextRecall, Faithfulness
 
-    client = AsyncOpenAI(api_key=config.OPENAI_API_KEY)
+    client = AsyncOpenAI(api_key=config.OPENAI_API_KEY, timeout=60)
     llm = llm_factory(config.EVAL_MODEL, client=client)
     embeddings = embedding_factory("openai", model=config.EVAL_EMBEDDING_MODEL, client=client)
     return {"context_precision": ContextPrecision(llm=llm), "context_recall": ContextRecall(llm=llm),
