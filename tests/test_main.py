@@ -56,3 +56,15 @@ def test_ctrl_c_at_the_email_prompt_skips_it(monkeypatch):
 
     monkeypatch.setattr(builtins, "input", interrupt)
     assert main.ask_email() is None
+
+
+def test_a_follow_up_sends_the_earlier_messages_to_the_ai(monkeypatch, tmp_path):
+    use_tmp_files_and_inputs(monkeypatch, tmp_path, ["", ""])
+    match = FakeDoc("id1", 0.02, chunk_text="2 years", source="warranty.md", section="s", doc_type="policy", sku="")
+    llm = FakeLLM(rewrite_reply("Tell me about the HX-200"), "It is a tent [1].",
+                  rewrite_reply("How long is the HX-200 warranty?"), "2 years [1].")
+    connections = Clients(FakePinecone([(0, 0.9)]), FakeIndex([match]), llm)
+    history = main.handle_question("Tell me about the HX-200", [], connections)
+    history = main.handle_question("How long is its warranty?", history, connections)
+    assert "It is a tent [1]." in json.dumps(llm.calls[2]["messages"])   # the second rewrite sees the first answer
+    assert len(history) == 4

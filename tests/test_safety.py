@@ -66,38 +66,3 @@ def test_bracketed_phone_numbers_are_removed():
 def test_order_numbers_still_survive_the_phone_pattern():
     clean, _ = safety.redact_pii("Order TN-2024118832 and tn-2024118833, call (0161) 496 0000")
     assert "TN-2024118832" in clean and "tn-2024118833" in clean
-
-
-def test_sentence_stream_shows_only_whole_sentences():
-    shown = []
-    stream = safety.SentenceStream(shown.append)
-    for piece in ["You can ret", "urn it within 30 days [1]", ". Refunds take 5 ", "days."]:
-        stream.feed(piece)
-    assert shown == ["You can return it within 30 days [1]."]
-    stream.flush()
-    assert shown[-1] == stream.text == "You can return it within 30 days [1]. Refunds take 5 days."
-
-
-def test_sentence_stream_does_not_break_on_prices_or_decimals():
-    shown = []
-    stream = safety.SentenceStream(shown.append)
-    stream.feed("Express costs £7.95 if you order")
-    assert shown == []                      # "7.95" is not the end of a sentence
-
-
-def test_sentence_stream_redacts_before_showing():
-    shown = []
-    stream = safety.SentenceStream(shown.append)
-    stream.feed("Email help@trailnest.example or call (0161) 496 0000. Thanks")
-    assert "help@trailnest.example" not in shown[-1] and "(0161) 496 0000" not in shown[-1]
-    assert "[EMAIL REMOVED]" in shown[-1]
-
-
-def test_sentence_stream_never_splits_a_number_at_a_line_break():
-    for text in ["Call 0161 496\n0000. ok", "card 4111 1111\n1111 1111. ok"]:
-        shown = []
-        stream = safety.SentenceStream(shown.append)
-        for piece in [text[i:i + 3] for i in range(0, len(text), 3)]:
-            stream.feed(piece)
-        stream.flush()
-        assert all("0000" not in s and "1111" not in s for s in shown), (text, shown)

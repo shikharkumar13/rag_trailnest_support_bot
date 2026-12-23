@@ -22,13 +22,13 @@ flowchart TD
     HS --> RR["rerank"]
     RR --> G{"good enough?<br/>score ≥ MIN_SCORE"}
     G -- no --> H["🎫 hand off:<br/>ticket for a person"]
-    G -- yes --> A["OpenAI answers with citations<br/>streamed a sentence at a time (web app),<br/>each sentence checked"]
+    G -- yes --> A["OpenAI answers with citations<br/>then a last safety check"]
     A -- "not in the docs" --> H
     A --> F["👍 / 👎 feedback"]
 ```
 
 - `ingest.py`: chunks the documents, adds metadata, uploads them. Pinecone embeds the text.
-- `safety.py`: blocks prompt injection, removes personal data, checks each streamed sentence.
+- `safety.py`: blocks prompt injection, removes personal data, checks the answer.
 - `rag.py`: rewrites follow-ups, decides when to hand off, writes the answer with citations.
 - `search.py`: keyword and meaning search fused with RRF, then the reranker.
 - `handoff.py`: tickets for a person, and the 👍/👎 log. `access.py`: password and question limits for the web app. `app.py` and `main.py` are the two front ends.
@@ -130,13 +130,6 @@ python ingest.py --rebuild                  # delete everything and upload again
 
 Chat commands: `/clear` forgets the conversation, `quit` exits.
 
-## Streaming answers
-
-The web app shows the answer while OpenAI is still writing it, one sentence at a time.
-Each sentence goes through the same personal-data check as the finished answer before it appears
-(`safety.SentenceStream`), and the "not in the docs" signal is held back so it never flashes on screen
-(`rag.MarkerGuard`). When the answer is done, it is replaced by the final checked version with its sources.
-
 ## Deploy to Railway
 
 1. Run `python ingest.py` on your computer first, so the Pinecone index exists.
@@ -158,8 +151,8 @@ Each sentence goes through the same personal-data check as the finished answer b
   Names, postal addresses and postcodes are not.
 - **Prompt injection:** the check catches common phrases, not every rewording. The real protection is that
   the bot can't take actions, treats documents as data, and hands refunds and order changes to a person.
-- **Reranker quota:** after a quota or rate-limit error the reranker pauses for 10 minutes and both apps
-  say so, because the relevance cut-off can't apply without rerank scores.
+- **Reranker quota:** when the reranker fails (for example, the monthly quota is used up), the bot keeps the search
+  order and the relevance cut-off can't apply. The debug notes say "rerank skipped".
 
 ## License
 

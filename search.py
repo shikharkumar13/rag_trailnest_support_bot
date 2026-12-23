@@ -16,7 +16,6 @@ so we use it only on the top 10. Its scores (0-1) also tell us when nothing rele
 found; RRF scores can't, because they only reflect positions in the two lists.
 """
 
-import time
 from dataclasses import dataclass, field
 
 import config
@@ -64,32 +63,11 @@ def hybrid_search(index, query, mode, flt, k):
 
 RERANK_SKIPPED = "rerank skipped"   # start of the note added when the reranker fails (evals look for it)
 
-# When the reranker's monthly quota or per-minute limit is hit, pause it for a while instead of failing
-# on every question. While it's paused, MIN_SCORE can't apply, so the front ends show rerank_warning().
-COOL_DOWN_SECONDS = 600
-RERANK_OFF_UNTIL = 0.0
-
-
-def looks_like_quota(error):
-    status = getattr(error, "status", None) or getattr(error, "status_code", None)
-    return status == 429 or any(word in str(error).lower() for word in ("rate limit", "quota", "too many requests"))
-
-
-def rerank_warning():
-    """A message for the customer-facing screen while the reranker is paused, else None."""
-    if time.time() >= RERANK_OFF_UNTIL:
-        return None
-    return ("Search quality is reduced: the reranker paused after hitting its quota or rate limit, "
-            "so the relevance cut-off is off for a few minutes.")
-
 
 def rerank(pc, query, passages, top_n):
     """Re-order passages with the reranker. Returns (passages, note); the note says if it was skipped."""
-    global RERANK_OFF_UNTIL
     if not passages:
         return [], None
-    if time.time() < RERANK_OFF_UNTIL:
-        return passages[:top_n], f"{RERANK_SKIPPED} (paused after a quota or rate limit)"
     try:
         result = pc.inference.rerank(
             model=config.RERANK_MODEL, query=query,
@@ -98,8 +76,6 @@ def rerank(pc, query, passages, top_n):
             parameters={"truncate": "END"},
         )
     except Exception as error:   # quota used up, rate limit, network... keep the search order
-        if looks_like_quota(error):
-            RERANK_OFF_UNTIL = time.time() + COOL_DOWN_SECONDS
         return passages[:top_n], f"{RERANK_SKIPPED} ({type(error).__name__})"
     return [{**passages[item.index], "score": float(item.score)} for item in result.data], None
 

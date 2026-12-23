@@ -94,12 +94,6 @@ def product_text(row):
             f"{row['colour']}, {row['weight_kg']} kg. {row['description']}")
 
 
-def manual_sku(filename):
-    """'hx200_tent_manual.pdf' -> 'HX-200', so manual chunks carry their product's SKU."""
-    match = re.match(r"([a-z]+)(\d+)_", filename)
-    return f"{match[1].upper()}-{match[2]}" if match else ""
-
-
 # ---------------------------------------------------------------- 3. Records
 
 def load_file(path, data_dir=None):
@@ -126,7 +120,6 @@ def load_file(path, data_dir=None):
                                "section": row["name"], "doc_type": "product", "sku": row["sku"],
                                "status": "current"})
     elif suffix == ".pdf":
-        sku = manual_sku(path.name)
         for page_number, page in enumerate(PdfReader(path).pages, start=1):
             text = (page.extract_text() or "").strip()   # a scanned (image-only) page gives ""
             if not text:
@@ -134,7 +127,7 @@ def load_file(path, data_dir=None):
             for piece in split_long(text, config.CHUNK_SIZE, config.CHUNK_OVERLAP):
                 pieces.append({"chunk_text": f"{path.name} › page {page_number}\n{piece.strip()}",
                                "source": f"{path.name}, page {page_number}",
-                               "section": f"page {page_number}", "doc_type": "manual", "sku": sku,
+                               "section": f"page {page_number}", "doc_type": "manual", "sku": "",
                                "status": "current"})
 
     pieces = [p for p in pieces if p["chunk_text"].strip()]   # Pinecone rejects empty embed fields
@@ -162,30 +155,11 @@ def load_manifest(path=None):
         return {}
 
 
-def save_manifest(manifest, path=None):
-    (path or config.MANIFEST_FILE).write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-
-
 def plan_sync(current_hashes, manifest):
     """Files that are new or edited, and files that were removed."""
     changed = [k for k, h in current_hashes.items() if manifest.get(k, {}).get("sha256") != h]
     removed = [k for k in manifest if k not in current_hashes]
     return changed, removed
-
-
-def stale_ids(old_ids, new_ids):
-    """Ids the old version of a file had but the new one doesn't (it got shorter)."""
-    return sorted(set(old_ids) - set(new_ids))
-
-
-def current_hashes(data_dir):
-    return {p.relative_to(data_dir).as_posix(): file_hash(p) for p in data_files(data_dir)}
-
-
-def data_changed(data_dir=None, manifest_path=None):
-    """True if data/ differs from what was last uploaded (main.py uses this to remind you)."""
-    changed, removed = plan_sync(current_hashes(data_dir or config.DATA_DIR), load_manifest(manifest_path))
-    return bool(changed or removed)
 
 
 # ---------------------------------------------------------------- 5. Talk to Pinecone
@@ -244,29 +218,24 @@ def sync(index, data_dir=None, manifest_path=None, rebuild=False):
         records = load_file(files[key], data_dir)
         new_ids = [r["_id"] for r in records]
         upsert_records(index, records)                     # same ids overwrite the old records
-        delete_ids(index, stale_ids(manifest.get(key, {}).get("ids", []), new_ids))
+        old_ids = manifest.get(key, {}).get("ids", [])
+        delete_ids(index, sorted(set(old_ids) - set(new_ids)))   # left over if the file got shorter
         manifest[key] = {"sha256": hashes[key], "ids": new_ids}
         print(f"[ingest] {key}: {len(records)} chunks uploaded")
 
-    save_manifest(manifest, manifest_path)
+    (manifest_path or config.MANIFEST_FILE).write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     if not changed and not removed:
         print("[ingest] Nothing changed since the last upload.")
     return changed, removed, sum(len(v["ids"]) for v in manifest.values())
 
 
-def connect_pinecone():
+def open_index():
+    """Connect, and create the index the first time: one text field, searchable by keyword AND by meaning."""
     if not config.PINECONE_API_KEY:
         sys.exit("Put PINECONE_API_KEY in .env first (copy .env.example to .env).")
     from pinecone import Pinecone
     try:
-        return Pinecone(api_key=config.PINECONE_API_KEY)
-    except Exception as error:
-        raise pinecone_unreachable(error) from error
-
-
-def open_index(pc):
-    """Create the index the first time: one text field, searchable by keyword AND by meaning."""
-    try:
+        pc = Pinecone(api_key=config.PINECONE_API_KEY)
         index_exists = pc.indexes.exists(config.INDEX_NAME)
     except Exception as error:
         raise pinecone_unreachable(error) from error
@@ -319,7 +288,7 @@ def main():
         show_search(args.search)
         return
     try:
-        index = open_index(connect_pinecone())
+        index = open_index()
     except SetupError as error:
         sys.exit(str(error))
     changed, removed, expected = sync(index, rebuild=args.rebuild)

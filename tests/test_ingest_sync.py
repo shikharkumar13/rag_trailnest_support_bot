@@ -23,10 +23,6 @@ def test_plan_sync_finds_new_changed_and_removed_files():
     assert changed == ["b", "c"] and removed == ["gone"]
 
 
-def test_stale_ids_are_the_old_ids_no_longer_produced():
-    assert ingest.stale_ids(["f#0", "f#1", "f#2"], ["f#0"]) == ["f#1", "f#2"]
-
-
 def test_first_sync_uploads_everything(tmp_path):
     data, index = make_data(tmp_path), FakeIndex()
     changed, removed, expected = ingest.sync(index, data, tmp_path / "m.json")
@@ -76,13 +72,6 @@ def test_uploads_are_batched(tmp_path, monkeypatch):
     index = FakeIndex()
     ingest.sync(index, make_data(tmp_path), tmp_path / "m.json")
     assert [c for c in index.calls if c[0] == "upsert"] == [("upsert", 1)] * 3
-
-
-def test_data_changed_compares_files_with_the_manifest(tmp_path):
-    data, manifest = make_data(tmp_path), tmp_path / "m.json"
-    assert ingest.data_changed(data, manifest)
-    ingest.sync(FakeIndex(), data, manifest)
-    assert not ingest.data_changed(data, manifest)
 
 
 def test_wait_for_count_polls_until_records_arrive():

@@ -72,16 +72,8 @@ class FakePinecone:
         self.inference = SimpleNamespace(rerank=rerank)
 
 
-def stream_chunk(text):
-    return SimpleNamespace(choices=[SimpleNamespace(delta=SimpleNamespace(content=text))])
-
-
 class FakeLLM:
-    """llm.chat.completions.create returns the scripted replies in order; an Exception in the list is raised.
-
-    With stream=True, a str reply arrives in 4-character pieces, and a list reply arrives piece by piece
-    (an Exception inside that list is raised mid-stream, like a dropped connection).
-    """
+    """llm.chat.completions.create returns the scripted replies in order; an Exception in the list is raised."""
 
     def __init__(self, *replies):
         self.replies, self.calls = list(replies), []
@@ -91,21 +83,9 @@ class FakeLLM:
             reply = self.replies.pop(0)
             if isinstance(reply, Exception):
                 raise reply
-            if kwargs.get("stream"):
-                pieces = reply if isinstance(reply, list) else [reply[i:i + 4] for i in range(0, len(reply), 4)]
-                return self.stream(pieces)
-            text = "".join(reply) if isinstance(reply, list) else reply
-            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=text))])
+            return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=reply))])
 
         self.chat = SimpleNamespace(completions=SimpleNamespace(create=create))
-
-    @staticmethod
-    def stream(pieces):
-        yield SimpleNamespace(choices=[])          # OpenAI may send a chunk with no choices: must be skipped
-        for piece in pieces:
-            if isinstance(piece, Exception):
-                raise piece
-            yield stream_chunk(piece)
 
 
 def rewrite_reply(question, **flags):

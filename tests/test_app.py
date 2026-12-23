@@ -48,13 +48,12 @@ def run_question(monkeypatch, tmp_path, question, *llm_replies):
     return app
 
 
-def test_a_streamed_answer_ends_as_one_checked_message_with_sources(monkeypatch, tmp_path):
+def test_an_answer_is_shown_with_its_sources(monkeypatch, tmp_path):
     app = run_question(monkeypatch, tmp_path, QUESTION,
                        rewrite_reply(QUESTION), "You can return it within 30 days [1]. Thanks for asking.")
     assert not app.exception
     final = app.chat_message[-1]
     assert final.markdown[0].value == "You can return it within 30 days [1]. Thanks for asking."
-    assert "▌" not in final.markdown[0].value
     assert any("returns_policy.md" in c.value for c in app.caption)
 
 

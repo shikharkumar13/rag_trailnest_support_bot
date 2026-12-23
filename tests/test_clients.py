@@ -51,7 +51,7 @@ def test_ingest_wraps_the_pinecone_constructor_too(monkeypatch):
 
     monkeypatch.setattr(pinecone, "Pinecone", boom)
     with pytest.raises(clients.SetupError, match=r"Could not reach Pinecone \(ConnectionError\)"):
-        ingest.connect_pinecone()
+        ingest.open_index()
 
 
 def openai_error(cls, status):

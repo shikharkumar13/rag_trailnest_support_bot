@@ -16,9 +16,7 @@ import handoff
 import memory
 import prompts
 import safety
-import search
 from clients import SetupError, connect
-from ingest import data_changed
 from rag import answer_question
 
 
@@ -60,8 +58,6 @@ def handle_question(question, history, clients):
         print("\n  Sources: " + "; ".join(result["sources"]))
     for note in result["notes"]:
         print(f"  [debug] {note}")
-    if warning := search.rerank_warning():
-        print(f"  Note: {warning}")
 
     history = memory.add_turn(history, check.text, answer)   # 4. remember (no email in here)
     if result["handoff"]:
@@ -78,8 +74,6 @@ def main():
         clients = connect()
     except SetupError as error:
         sys.exit(str(error))
-    if data_changed():
-        print("Note: files in data/ changed since the last upload. Run  python ingest.py  to update the index.")
 
     mode = (f"AI mode (OpenAI: {config.OPENAI_MODEL})" if clients.llm
             else "Offline mode (no OPENAI_API_KEY): answers are the matching passages")

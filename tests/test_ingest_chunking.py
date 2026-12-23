@@ -44,11 +44,6 @@ def test_product_row_becomes_one_sentence():
     assert ingest.product_text(row) == "HX-200 Trail Tent 2 (tents): £189, green, 2.1 kg. Two-person tent."
 
 
-def test_manual_sku_comes_from_the_file_name():
-    assert ingest.manual_sku("hx200_tent_manual.pdf") == "HX-200"
-    assert ingest.manual_sku("notes.pdf") == ""
-
-
 def test_markdown_records_have_stable_ids_and_metadata():
     records = ingest.load_file(DATA / "returns_policy.md")
     assert [r["_id"] for r in records] == [f"returns_policy.md#{n}" for n in range(len(records))]
@@ -69,7 +64,6 @@ def test_csv_gives_one_record_per_product():
 def test_pdf_records_cite_their_page():
     records = ingest.load_file(DATA / "manuals" / "hx200_tent_manual.pdf")
     assert records[0]["_id"] == "manuals/hx200_tent_manual.pdf#0"
-    assert {r["sku"] for r in records} == {"HX-200"}
     assert {r["doc_type"] for r in records} == {"manual"}
     assert any(r["source"] == "hx200_tent_manual.pdf, page 3" for r in records)
 

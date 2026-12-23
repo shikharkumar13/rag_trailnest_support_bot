@@ -19,7 +19,6 @@ import config  # noqa: E402
 import handoff  # noqa: E402
 import prompts  # noqa: E402
 import safety  # noqa: E402
-import search  # noqa: E402
 from clients import SetupError, connect  # noqa: E402
 from rag import answer_question  # noqa: E402
 
@@ -114,16 +113,9 @@ def handle_question(question, clients, doc_type):
     with st.chat_message("user"):
         st.markdown(check.text)
     with st.chat_message("assistant"):
-        placeholder = st.empty()
-        # Streamed text appears a sentence at a time, each sentence checked first (see safety.SentenceStream).
-        stream = safety.SentenceStream(lambda text: placeholder.markdown(text + " ▌"))
         with st.spinner("Searching our help documents..."):
-            result = answer_question(check.text, history_for_ai(), clients, doc_type=doc_type,
-                                     on_text=stream.feed)
-        # A broken stream can stop mid-sentence (e.g. inside an email); show nothing unchecked.
-        if not any(n.startswith("AI error") for n in result["notes"]):
-            stream.flush()
-    # Save the final, fully checked message; the rerun below replaces the streamed text with it.
+            result = answer_question(check.text, history_for_ai(), clients, doc_type=doc_type)
+    # Save the checked messages; the rerun below draws them.
     st.session_state.messages += [
         {"role": "user", "text": check.text, "notes": check.notes},
         {"role": "model", "text": safety.check_answer(result["answer"]), "sources": result["sources"],
@@ -150,8 +142,6 @@ def main():
             st.success(f"AI: OpenAI ({config.OPENAI_MODEL})")
         else:
             st.warning("Offline mode (no OPENAI_API_KEY): answers are the matching passages.")
-        if warning := search.rerank_warning():
-            st.warning(warning)
         doc_type = DOC_TYPES[st.selectbox("Search in", list(DOC_TYPES))]
         show_debug = st.toggle("Show debug notes")
         if st.button("Clear conversation"):

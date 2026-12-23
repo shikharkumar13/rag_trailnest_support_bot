@@ -164,7 +164,7 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 <div class="scroll"><table class="stack"><thead><tr><th>Problem</th><th>What the bot does</th></tr></thead><tbody>
 <tr><td>The rewrite call fails</td><td>Uses the original question.</td></tr>
 <tr><td>Pinecone search fails</td><td>Hands off, with the reason <code>search_unavailable</code>.</td></tr>
-<tr><td>The reranker fails</td><td>Keeps the search order. The 0.01 cut-off can't apply without rerank scores. After a quota or rate-limit error, reranking pauses for 10 minutes and the user sees a warning.</td></tr>
+<tr><td>The reranker fails</td><td>Keeps the search order. The 0.01 cut-off can't apply without rerank scores.</td></tr>
 <tr><td>OpenAI fails while answering</td><td>Shows the passages it found, word for word.</td></tr>
 <tr><td>There is no OpenAI key</td><td>Runs in offline mode: search works, and the passages are the answer.</td></tr>
 <tr><td>The Pinecone key or index is missing</td><td>Stops at start-up and says how to fix it.</td></tr>
@@ -186,7 +186,6 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 <tr><td>pypdf</td><td>Reads text out of PDF pages.</td><td><code>ingest.py</code></td></tr>
 <tr><td>python-dotenv</td><td>Loads the API keys from <code>.env</code>.</td><td><code>config.py</code></td></tr>
 <tr><td>streamlit</td><td>Builds the web page in Python, without separate HTML or JavaScript.</td><td><code>app.py</code></td></tr>
-<tr><td>fpdf2</td><td>Creates the sample tent manual PDF.</td><td><code>scripts/</code></td></tr>
 <tr><td>pytest</td><td>Runs the automated tests.</td><td><code>tests/</code></td></tr>
 <tr><td>ragas</td><td>Scores RAG systems with an AI judge. Optional, with its own requirements file.</td><td><code>evals/ragas_eval.py</code></td></tr>
 </tbody></table></div>
@@ -246,9 +245,6 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 <li><strong>Personal data (PII)</strong> is replaced with a label. "My email is sam@example.com, where is order TN-2024118832?" becomes "My email is [EMAIL REMOVED], where is order TN-2024118832?". Order numbers stay, because support needs them.</li>
 </ul>
 
-<h3>Streaming: show the answer as it is written</h3>
-<p>The model sends its answer in small pieces. Showing them at once could reveal half an email address before the check sees all of it. So the web app waits for a complete sentence, checks it, then shows it. A second guard holds back the <code>NOT_IN_DOCS</code> marker so that customers never see it.</p>
-
 <h3>Memory: give the model recent messages</h3>
 <p>The model doesn't remember earlier calls, so the program sends the last 6 messages each time. Up to 50 are saved. The terminal keeps them in a file, and the web app keeps them separately for each browser session.</p>
 
@@ -277,11 +273,11 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 ├── ingest.py                             indexing
 ├── search.py  rag.py  prompts.py         answering
 ├── safety.py  memory.py  handoff.py      support around the answer
+├── access.py                             password and question limits
 ├── main.py  app.py                       terminal and web versions
 ├── data/                                 the shop's documents
 ├── evals/                                measures quality
 ├── tests/                                checks the code
-├── scripts/                              builds the sample PDF
 └── docs/                                 original design notes</code></pre>
 
 <h3>Settings and connections</h3>
@@ -318,17 +314,15 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 <li><code>build_filter()</code> leaves out archived documents and can limit the document type.</li>
 <li><code>hybrid_search()</code> sends the keyword and meaning searches to Pinecone in one request.</li>
 <li><code>rerank()</code> reorders the candidates, or keeps the search order if the reranker fails.</li>
-<li><code>rerank_warning()</code> provides the message shown while reranking is paused.</li>
 </ul>
 <p>The result says whether its scores came from the reranker, because only those can be compared with <code>MIN_SCORE</code>.</p></div>
 <div class="file"><h4>rag.py</h4>
 <p>The centre of the project. <code>answer_question()</code>, at the bottom, runs the pipeline from rewriting to citations, so start there.</p>
 <ul>
-<li><code>ask_llm()</code> is the function that calls OpenAI, streaming or not.</li>
+<li><code>ask_llm()</code> is the function that calls OpenAI.</li>
 <li><code>rewrite()</code> returns the standalone question and the hand-off flags.</li>
 <li><code>format_passages()</code> numbers the passages for the prompt.</li>
 <li><code>generate()</code> asks for the answer. <code>cited_sources()</code> works out which files it cited.</li>
-<li><code>MarkerGuard</code> keeps <code>NOT_IN_DOCS</code> off the screen while streaming.</li>
 </ul>
 <p>It always returns the same dictionary: answer, sources, hand-off reason, query, passages and debug notes. Both front ends and the evaluation use it.</p></div>
 <div class="file"><h4>prompts.py</h4>
@@ -336,17 +330,20 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 
 <h3>Around the answer</h3>
 <div class="file"><h4>safety.py</h4>
-<p>The guardrails. <code>check_question()</code> blocks or cleans what the customer types. <code>check_answer()</code> cleans the final answer and replaces an empty one. <code>redact_pii()</code> finds the personal data. <code>SentenceStream</code> releases a streamed answer one checked sentence at a time.</p></div>
+<p>The guardrails. <code>check_question()</code> blocks or cleans what the customer types. <code>check_answer()</code> cleans the final answer and replaces an empty one. <code>redact_pii()</code> finds the personal data.</p></div>
 <div class="file"><h4>memory.py</h4>
 <p>Saves, loads, trims and clears the terminal conversation. It writes to a temporary file and then swaps it in, so a crash can't leave half a file.</p></div>
 <div class="file"><h4>handoff.py</h4>
 <p>Defines the six hand-off reasons. <code>create_ticket()</code> writes a numbered file such as <code>tickets/T-0001.json</code> with the reason, the conversation and an optional email. The email typed into the ticket form goes nowhere else. <code>log_feedback()</code> adds ratings to <code>feedback.jsonl</code>. No ticket is sent anywhere: a real shop would connect this to its help desk.</p></div>
 
+<div class="file"><h4>access.py</h4>
+<p>Protects the web app when it is online. <code>password_matches()</code> checks the shared password, and <code>DailyCounter</code> counts the questions all visitors ask in a day.</p></div>
+
 <h3>The two front ends</h3>
 <div class="file"><h4>main.py</h4>
-<p>The terminal chat. It connects, reminds you if <code>data/</code> has changed since the last upload, then loops: read a question, run the pipeline, print the answer, ask for a rating or an email. Type <code>/clear</code> to forget the conversation and <code>quit</code> to exit.</p></div>
+<p>The terminal chat. It connects, picks up the saved conversation, then loops: read a question, run the pipeline, print the answer, ask for a rating or an email. Type <code>/clear</code> to forget the conversation and <code>quit</code> to exit.</p></div>
 <div class="file"><h4>app.py</h4>
-<p>The Streamlit web chat, using the same pipeline. It adds streaming, a document filter, a debug switch, thumbs buttons and a hand-off form. Streamlit runs the whole file again after every click, so messages live in <code>st.session_state</code>, and <code>@st.cache_resource</code> keeps the connections open between runs.</p></div>
+<p>The Streamlit web chat, using the same pipeline. It adds a password screen, question limits, a document filter, a debug switch, thumbs buttons and a hand-off form. Streamlit runs the whole file again after every click, so messages live in <code>st.session_state</code>, and <code>@st.cache_resource</code> keeps the connections open between runs.</p></div>
 
 <h3>The shop's documents: <code>data/</code></h3>
 <p>All made up for this project. Together they produce 48 chunks, and several contain a deliberate trap.</p>
@@ -370,21 +367,22 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 <div class="file"><h4>evals/__init__.py</h4><p>An empty file that marks the folder as a Python package, for commands such as <code>python -m evals.run</code>.</p></div>
 
 <h3>Automated tests: <code>tests/</code></h3>
-<p>Evaluation asks whether the answers are good. Tests ask whether the code does what it should. There are 159 tests, and all of them passed in about a second when this page was written.</p>
+<p>Evaluation asks whether the answers are good. Tests ask whether the code does what it should. There are 152 tests, and all of them passed in about a second when this page was written.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>File</th><th>Tests</th><th>What it checks</th></tr></thead><tbody>
 <tr><td><code>conftest.py</code></td><td>setup</td><td>Blanks the API keys before every test, so none can reach a real service.</td></tr>
 <tr><td><code>fakes.py</code></td><td>helper</td><td>Fake Pinecone and OpenAI objects that return prepared replies.</td></tr>
 <tr><td><code>test_config.py</code></td><td class="n">4</td><td>Paths and settings make sense, and <code>.env</code> wins over old shell values.</td></tr>
 <tr><td><code>test_clients.py</code></td><td class="n">7</td><td>Bad keys and connection failures give friendly messages.</td></tr>
 <tr><td><code>test_data.py</code></td><td class="n">5</td><td>The sample documents have their labels and traps.</td></tr>
-<tr><td><code>test_ingest_chunking.py</code></td><td class="n">14</td><td>Files are cut and labelled correctly.</td></tr>
-<tr><td><code>test_ingest_sync.py</code></td><td class="n">11</td><td>Only changed files are uploaded, and old chunks are removed.</td></tr>
-<tr><td><code>test_search.py</code></td><td class="n">19</td><td>Filters, search modes, reranking and its pause.</td></tr>
-<tr><td><code>test_rag.py</code></td><td class="n">22</td><td>The full pipeline: hand-offs, citations, failures and streaming.</td></tr>
-<tr><td><code>test_safety.py</code></td><td class="n">18</td><td>Blocking, personal-data removal and sentence streaming.</td></tr>
+<tr><td><code>test_ingest_chunking.py</code></td><td class="n">13</td><td>Files are cut and labelled correctly.</td></tr>
+<tr><td><code>test_ingest_sync.py</code></td><td class="n">9</td><td>Only changed files are uploaded, and old chunks are removed.</td></tr>
+<tr><td><code>test_search.py</code></td><td class="n">14</td><td>Filters, search modes, and reranking.</td></tr>
+<tr><td><code>test_rag.py</code></td><td class="n">17</td><td>The full pipeline: hand-offs, citations, and failures.</td></tr>
+<tr><td><code>test_safety.py</code></td><td class="n">14</td><td>Blocking, and personal-data removal.</td></tr>
 <tr><td><code>test_memory.py</code></td><td class="n">7</td><td>Saving, trimming and broken history files.</td></tr>
 <tr><td><code>test_handoff.py</code></td><td class="n">10</td><td>Ticket numbering and the feedback log.</td></tr>
-<tr><td><code>test_main.py</code></td><td class="n">5</td><td>The terminal flow. A ticket email never reaches the AI.</td></tr>
+<tr><td><code>test_main.py</code></td><td class="n">6</td><td>The terminal flow. A ticket email never reaches the AI.</td></tr>
+<tr><td><code>test_access.py</code></td><td class="n">9</td><td>The password screen and the question limits.</td></tr>
 <tr><td><code>test_app.py</code></td><td class="n">3</td><td>The web app, run by Streamlit's test tool.</td></tr>
 <tr><td><code>test_eval_run.py</code></td><td class="n">8</td><td>Evaluation runs survive a failing question.</td></tr>
 <tr><td><code>test_eval_basic.py</code></td><td class="n">13</td><td>The hand-written measures are calculated correctly.</td></tr>
@@ -403,7 +401,6 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 <tr><td><code>.streamlit/config.toml</code></td><td>Hides Python error details from visitors, turns off usage statistics and skips Streamlit's email prompt.</td></tr>
 <tr><td><code>pytest.ini</code></td><td>Tells pytest where the tests and code are.</td></tr>
 <tr><td><code>LICENSE</code></td><td>The MIT licence: others may use, change and share the code if they keep the notice.</td></tr>
-<tr><td><code>scripts/make_manual_pdf.py</code></td><td>Builds the tent manual. The PDF is already included, so run it only to change the manual.</td></tr>
 <tr><td><code>docs/superpowers/specs/</code><br><code>2026-12-22-shop-support-bot-design.md</code></td><td>The original design: goals, choices and scope.</td></tr>
 <tr><td><code>docs/superpowers/plans/</code><br><code>2026-12-22-shop-support-bot.md</code></td><td>The task-by-task plan for building it.</td></tr>
 <tr><td><code>docs/superpowers/specs/</code><br><code>2026-12-22-streaming-diagram-audit-design.md</code></td><td>The later design for streaming and fixes.</td></tr>
