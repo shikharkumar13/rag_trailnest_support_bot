@@ -7,13 +7,15 @@ Same pipeline as main.py. Differences: each visitor's conversation lives in thei
 session (st.session_state), there's a doc-type filter in the sidebar, and feedback is a 👍/👎 button.
 """
 
+import time
 import uuid
 
 import streamlit as st
 
 st.set_page_config(page_title="TrailNest Support", page_icon="🏕️")
 
-import config  # noqa: E402  (st.set_page_config must run first)
+import access  # noqa: E402  (st.set_page_config must run first)
+import config  # noqa: E402
 import handoff  # noqa: E402
 import prompts  # noqa: E402
 import safety  # noqa: E402
@@ -27,6 +29,39 @@ DOC_TYPES = {"Everything": None, "Products": "product", "Policies": "policy", "M
 @st.cache_resource(show_spinner="Connecting to Pinecone...")
 def get_clients():
     return connect()
+
+
+def require_password():
+    """Stop the page here until the visitor has typed the shared password."""
+    if st.session_state.get("logged_in"):
+        return
+    if not config.APP_PASSWORD:
+        if config.ON_RAILWAY:      # a forgotten variable must not leave a public app open
+            st.error("This app is locked: set the APP_PASSWORD variable in Railway, then redeploy.")
+            st.stop()
+        return
+    st.title("🏕️ TrailNest Support")
+    with st.form("login"):
+        typed = st.text_input("Password", type="password")
+        submitted = st.form_submit_button("Log in")
+    if submitted:
+        if access.password_matches(typed):
+            st.session_state.logged_in = True
+            st.rerun()
+        time.sleep(access.WRONG_PASSWORD_DELAY)
+        st.error("Wrong password.")
+    st.stop()
+
+
+def limit_reached():
+    """Count this question. Returns a message for the visitor if a limit is used up, else None."""
+    asked = st.session_state.get("questions_asked", 0)
+    if asked >= config.SESSION_QUESTION_LIMIT:
+        return f"You've reached the limit of {config.SESSION_QUESTION_LIMIT} questions for this session."
+    if not access.DAILY.take(config.DAILY_QUESTION_LIMIT):
+        return "The bot has answered all the questions it can today. Please try again tomorrow."
+    st.session_state.questions_asked = asked + 1
+    return None
 
 
 def history_for_ai():
@@ -73,6 +108,9 @@ def handle_question(question, clients, doc_type):
         for note in check.notes:
             st.warning(note)
         return
+    if message := limit_reached():      # after the free safety check, before anything that costs money
+        st.warning(message)
+        return
     with st.chat_message("user"):
         st.markdown(check.text)
     with st.chat_message("assistant"):
@@ -98,6 +136,7 @@ def handle_question(question, clients, doc_type):
 
 
 def main():
+    require_password()
     try:
         clients = get_clients()
     except SetupError as error:

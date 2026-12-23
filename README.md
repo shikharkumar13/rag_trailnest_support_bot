@@ -31,7 +31,7 @@ flowchart TD
 - `safety.py`: blocks prompt injection, removes personal data, checks each streamed sentence.
 - `rag.py`: rewrites follow-ups, decides when to hand off, writes the answer with citations.
 - `search.py`: keyword and meaning search fused with RRF, then the reranker.
-- `handoff.py`: tickets for a person, and the 👍/👎 log. `app.py` and `main.py` are the two front ends.
+- `handoff.py`: tickets for a person, and the 👍/👎 log. `access.py`: password and question limits for the web app. `app.py` and `main.py` are the two front ends.
 
 ## Quick start
 
@@ -137,11 +137,23 @@ Each sentence goes through the same personal-data check as the finished answer b
 (`safety.SentenceStream`), and the "not in the docs" signal is held back so it never flashes on screen
 (`rag.MarkerGuard`). When the answer is done, it is replaced by the final checked version with its sources.
 
+## Deploy to Railway
+
+1. Run `python ingest.py` on your computer first, so the Pinecone index exists.
+2. In Railway, create a project from this GitHub repo and set the start command:
+   `python -m streamlit run app.py --server.address 0.0.0.0 --server.port $PORT`
+3. Add the variables `PINECONE_API_KEY`, `OPENAI_API_KEY`, `APP_PASSWORD` (long and random) and
+   `RAILPACK_PYTHON_VERSION=3.12`. Without `APP_PASSWORD` the app stays locked on Railway.
+4. Optional: change `SESSION_QUESTION_LIMIT` (10) and `DAILY_QUESTION_LIMIT` (15). Keep one replica: each counts separately.
+5. Generate a domain under Networking.
+
 ## Limits to know about
 
-- **Local demo only.** The web app has no login and no rate limit: anyone with the URL could use up your
-  OpenAI credit and rerank quota, `tickets/` would collect visitors' emails, and `feedback.jsonl` their questions.
-  Add authentication and rate limits before you deploy it.
+- **Access is basic:** one shared password, 10 questions per browser session and 15 a day in total.
+  Logging in again starts a new session; the daily limit still applies, but it resets when the app restarts.
+  Set a monthly budget in OpenAI too. The terminal chat and the evals are not limited.
+- **Tickets and feedback are local files:** `tickets/` holds visitors' emails and `feedback.jsonl` their questions.
+  Railway deletes both on every redeploy.
 - **Personal data:** emails, card numbers and phone numbers are removed (order numbers are kept).
   Names, postal addresses and postcodes are not.
 - **Prompt injection:** the check catches common phrases, not every rewording. The real protection is that

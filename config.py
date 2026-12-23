@@ -53,6 +53,12 @@ MIN_QUESTION_WORDS = 2
 MAX_QUESTION_CHARS = 1000
 MIN_ANSWER_CHARS = 2
 
+# ---------------------------------------------------------------- Web app access (see access.py)
+APP_PASSWORD = os.getenv("APP_PASSWORD", "")      # empty = no password, for local use only
+ON_RAILWAY = bool(os.getenv("RAILWAY_ENVIRONMENT_NAME") or os.getenv("RAILWAY_PROJECT_ID"))   # set by Railway; the app then insists on a password
+SESSION_QUESTION_LIMIT = int(os.getenv("SESSION_QUESTION_LIMIT") or 10)   # per browser session
+DAILY_QUESTION_LIMIT = int(os.getenv("DAILY_QUESTION_LIMIT") or 15)       # all visitors together; 15 x 31 days stays under 500 reranks a month
+
 # ---------------------------------------------------------------- Evaluation
 EVAL_MODEL = os.getenv("EVAL_MODEL") or OPENAI_MODEL   # the "judge" model
 EVAL_EMBEDDING_MODEL = "text-embedding-3-small"        # used by RAGAS answer relevance
