@@ -5,6 +5,9 @@ from the shop's own documents, cites where each fact came from, and hands the cu
 when it can't answer. It's small enough to read in an afternoon, and it covers most of the RAG
 techniques used in real products.
 
+**New to RAG?** Download the project and open [`comprehensive_explain.html`](comprehensive_explain.html) in your
+browser. It explains the architecture first, then every function one by one.
+
 ## How it works
 
 ```mermaid
