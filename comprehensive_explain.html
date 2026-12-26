@@ -506,9 +506,9 @@ json.loads((folder / f"{ticket_id}.json").read_text())</span>
 <div class="call focus"><b>Focus on this</b><p>Only the full pipeline, hybrid search and reranking together, found the right file for every question.</p></div>
 <div class="pair"><div class="call idea"><b>The idea</b><p>The disagreements teach you the most, because each one shows something that one method can't see.</p></div><div class="call whyb"><b>Why it is built this way</b><p>Each method has a blind spot. hit@4 trusts the file labels, so it says yes even if the right file was found but the wrong section of it. RAGAS trusts its AI judge, which can be wrong.</p></div></div>
 <h4 class="plain">What the evaluation found</h4>
-<p>These are the results in the README, from 22 December 2026. Every number is between 0 and 1, and higher is better.</p>
+<p>These are the results in the README. hit@4 and MRR are from 26 December 2026, on the current documents. The RAGAS columns are from 22 December, before the care guide was added and an old returns policy was removed. Every number is between 0 and 1, and higher is better.</p>
 <div class="tw"><table><thead><tr><th scope="col">Search used</th><th scope="col">hit@4</th><th scope="col">MRR</th><th scope="col">RAGAS precision</th><th scope="col">RAGAS recall</th></tr></thead><tbody>
-<tr><td>Keyword only</td><td>0.94</td><td>0.79</td><td>0.69</td><td>0.83</td></tr>
+<tr><td>Keyword only</td><td>0.94</td><td>0.81</td><td>0.69</td><td>0.83</td></tr>
 <tr><td>Meaning only</td><td>0.94</td><td>0.94</td><td>0.98</td><td>1.00</td></tr>
 <tr><td>Hybrid</td><td>0.94</td><td>0.89</td><td>0.89</td><td>1.00</td></tr>
 <tr><td><b>Hybrid and rerank</b></td><td><b>1.00</b></td><td><b>1.00</b></td><td><b>0.99</b></td><td><b>1.00</b></td></tr>

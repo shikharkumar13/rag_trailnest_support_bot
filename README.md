@@ -163,19 +163,22 @@ MIT: see [LICENSE](LICENSE).
 
 ## Results on the sample data
 
-Run on 2026-12-22 with `SEARCH_MODE="hybrid"`, `CANDIDATES=10`, `TOP_K=4`, `USE_RERANK=True`, `MIN_SCORE=0.01`, `CHUNK_SIZE=800`, `gpt-4.1-mini`, `llama-text-embed-v2` and `bge-reranker-v2-m3` (23 questions; RAGAS run twice; after the stop-word and rewrite-prompt fixes found in the first live run). `manuals/sb10_care_guide.md` was added after this run, and an archived 2024 returns policy (hidden by a filter) was removed, so these scores do not reflect either change.
+The hand-written scores are from 2026-12-26, on the current documents (45 chunks, 23 questions), with `SEARCH_MODE="hybrid"`, `CANDIDATES=10`, `TOP_K=4`, `USE_RERANK=True`, `MIN_SCORE=0.01`, `CHUNK_SIZE=800`, `gpt-4.1-mini`, `llama-text-embed-v2` and `bge-reranker-v2-m3`.
+
+The RAGAS scores and the list of disagreements are from 2026-12-22 (RAGAS run twice, same settings) and have not been re-run. Since then `manuals/sb10_care_guide.md` was added, and an archived 2024 returns policy and the filter that hid it were removed.
 
 ```
 mode         hit@4     MRR   |  ctx precision  ctx recall
-          (hand-written)     |         (RAGAS: LLM judge)
-keyword       0.94    0.79   |           0.69        0.83
+       (hand-written, 12-26) |     (RAGAS: LLM judge, 12-22)
+keyword       0.94    0.81   |           0.69        0.83
 vector        0.94    0.94   |           0.98        1.00
 hybrid        0.94    0.89   |           0.89        1.00
 pipeline      1.00    1.00   |           0.99        1.00
 
-Answers: basic judge says supported  1.00   RAGAS faithfulness  0.97   RAGAS answer relevance  0.83
+Answers (12-26): basic judge says supported  1.00   hand-offs correct  1.00
+Answers (12-22): RAGAS faithfulness  0.97   RAGAS answer relevance  0.83
 
-Where they disagree (4):
+Where they disagree (4, from 12-22):
   [keyword ] right file, wrong chunk         hit@4=1 but context recall=0.00        Can I pay with PayPal?
   [keyword ] right file, wrong chunk         hit@4=1 but context recall=0.00        How long is its warranty?
   [vector  ] answer in an unlabelled place   hit@4=0 but context recall=1.00        How long is its warranty?
@@ -185,7 +188,7 @@ Where they disagree (4):
 What we learned:
 
 - **The full pipeline (hybrid + rerank) is the only mode that gets every question right.** Each single search mode misses at least one.
-- **Vector search beat keyword search even on exact product codes** (`exact_sku` MRR: vector 1.00, keyword 0.88). That's the opposite of the textbook answer. A modern embedding model tells `HX-200` from `HX-300` on this small catalogue. Keyword search slipped because "What does the HX-300 weigh?" shares the words *what* and *does* with the warranty heading "What is not covered… does not cover". Stop-word removal doesn't catch them: a keyword search for just `what` still matched that heading (BM25 score 3.24), while `the` and `not` matched nothing. Keyword search still matters for codes when the catalogue is big or the codes are unusual, so measure on your own data.
+- **Keyword search only just ties with vector search on exact product codes** (`exact_sku` MRR: both 1.00). The textbook says keyword search should win here, but a modern embedding model tells `HX-200` from `HX-300` on this small catalogue. Keyword search nearly slipped: "What does the HX-300 weigh?" shares the words *what* and *does* with the warranty heading "What is not covered… does not cover", so the right row scored 6.15 and the warranty passage 6.13. In the 12-22 run, on slightly different documents, the warranty passage came first (keyword MRR 0.88). Stop-word removal doesn't catch those words. Keyword search still matters for codes when the catalogue is big or the codes are unusual, so measure on your own data.
 - **Vector search won on paraphrases**, as expected (`paraphrase` MRR: vector 1.00, keyword 0.70).
 - **The cut-off had to be tuned.** At the starting value of 0.3, three real questions (next-day delivery, a sale jacket, import duties) were handed to a person: the right passage was found, but its rerank score was only 0.02–0.04. Off-topic questions top out at about 0.0001, so `MIN_SCORE` went down to 0.01, roughly halfway. After that every real question was answered, and every off-topic question and request for a person was still handed off. The margin is thin on the real-question side (the weakest real question scored 0.02, only 2× the cut-off), so re-tune when you add documents or questions. A wrong hand-off fails safe: it creates a ticket, not a wrong answer.
 - **The two eval methods disagree in ways you can learn from.** Hand-written hit@4 counts the right *file*; RAGAS checks whether the *chunk* holds the answer. The RAGAS judge barely varied between runs (largest spread 0.08).

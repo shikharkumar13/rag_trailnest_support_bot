@@ -450,15 +450,15 @@ python -m evals.compare</code></pre>
 
 <section id="results">
 <h2>The full pipeline found every answer</h2>
-<p>These are the README's results for the sample data. "Pipeline" means hybrid search plus reranking. Higher is better, and 1.00 is the maximum. The run was made before <code>sb10_care_guide.md</code> was added.</p>
+<p>These are the README's results for the sample data. "Pipeline" means hybrid search plus reranking. Higher is better, and 1.00 is the maximum. hit@4 and MRR are from 26 December 2026, on the current documents. The two RAGAS columns, context precision and context recall, are from 22 December, before <code>sb10_care_guide.md</code> was added and an old returns policy was removed.</p>
 <div class="scroll"><table><thead><tr><th>Mode</th><th>hit@4</th><th>MRR</th><th>Context precision</th><th>Context recall</th></tr></thead><tbody>
-<tr><td>Keyword</td><td class="n">0.94</td><td class="n">0.79</td><td class="n">0.69</td><td class="n">0.83</td></tr>
+<tr><td>Keyword</td><td class="n">0.94</td><td class="n">0.81</td><td class="n">0.69</td><td class="n">0.83</td></tr>
 <tr><td>Vector</td><td class="n">0.94</td><td class="n">0.94</td><td class="n">0.98</td><td class="n">1.00</td></tr>
 <tr><td>Hybrid</td><td class="n">0.94</td><td class="n">0.89</td><td class="n">0.89</td><td class="n">1.00</td></tr>
 <tr><td><strong>Pipeline</strong></td><td class="n"><strong>1.00</strong></td><td class="n"><strong>1.00</strong></td><td class="n"><strong>0.99</strong></td><td class="n"><strong>1.00</strong></td></tr>
 </tbody></table></div>
 <ul>
-<li><strong>Vector search beat keyword search even on product codes.</strong> Textbooks usually say the opposite. This catalogue is tiny, so test on your own data.</li>
+<li><strong>Keyword search only just tied with vector search on product codes.</strong> Textbooks usually say keyword search should win there. This catalogue is tiny, so test on your own data.</li>
 <li><strong>Hybrid alone ranked slightly worse than vector alone.</strong> Weak keyword results pulled it down, and reranking repaired the order.</li>
 <li><strong>The first cut-off was too strict.</strong> At 0.3, three real questions went to a person although the right passage had been found.</li>
 <li><strong>The two scoring methods can disagree.</strong> hit@4 only checks for the right <em>file</em>. RAGAS checks whether the <em>chunk</em> contains the answer.</li>
