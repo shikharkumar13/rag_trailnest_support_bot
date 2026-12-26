@@ -63,7 +63,7 @@ in `config.py` to save them. After editing `.env`, restart Streamlit: it keeps i
 | 1 | `config.py` | every setting in one place |
 | 2 | `data/` | why each document exists: see the table below |
 | 3 | `ingest.py` | chunking (by heading, by row, by page), contextual headers, metadata, stable ids, incremental re-indexing |
-| 4 | `search.py` | keyword vs meaning search, RRF fusion, metadata filters, reranking, why the cut-off uses rerank scores |
+| 4 | `search.py` | keyword vs meaning search, RRF fusion, reranking, why the cut-off uses rerank scores |
 | 5 | `prompts.py`, `rag.py` | query rewriting, grounded answers with citations, when to hand off |
 | 6 | `handoff.py`, `safety.py` | tickets and feedback, prompt-injection and personal-data guardrails |
 | 7 | `evals/` | measuring a RAG system two ways and how they differ |
@@ -71,24 +71,24 @@ in `config.py` to save them. After editing `.env`, restart Streamlit: it keeps i
 
 ## The sample data teaches on purpose
 
+Keep only current documents in `data/`: the bot treats everything there as true.
+
 | File | The trap it sets |
 |---|---|
 | `returns_policy.md` | the rule (30 days) and its exceptions (used sleeping bags, Final sale) sit in different chunks |
-| `returns_policy_2024.md` | **archived** old policy that says 60 days: only the metadata filter keeps it out |
 | `products.csv` | `HX-200` vs `HX-300`: near-identical rows. Textbook says meaning search mixes them up and keyword search doesn't. Test it yourself (see Results) |
 | `warranty.md`, the PDF manual | paraphrases ("my zip is stuck") that keyword search misses |
 | `manuals/sb10_care_guide.md` | its washing section is longer than `CHUNK_SIZE`, so it is split into pieces that each keep the heading |
 | `faq.md` | repeats the 30-day rule, so the eval labels miss it (see evals) |
 
-## Five experiments (change one line in `config.py`, then re-run `python -m evals.run`, then `python -m evals.basic`)
+## Four experiments (change one line in `config.py`, then re-run `python -m evals.run`, then `python -m evals.basic`)
 
 `evals.basic` only reads the answers saved by the last `evals.run`, so re-run `evals.run` after every change.
 
-1. `EXCLUDE_ARCHIVED = False`: ask "How long do I have to return something?" and watch "60 days" creep in. The `archived_trap` scores drop.
-2. `USE_RERANK = False`: the `pipeline` MRR drops, and off-topic questions are no longer cut off by score; only the AI's `NOT_IN_DOCS` reply catches them.
-3. Compare the search modes: `evals.run` always scores `keyword`, `vector` and `hybrid` as search-only rows, whatever `SEARCH_MODE` says, so you can already compare them on `exact_sku` (the textbook winner is keyword; see Results for what actually happened), `paraphrase` (vector wins) and both together (hybrid). `SEARCH_MODE` only changes the `pipeline` row: set it to `"keyword"`, then `"vector"`, and watch that row follow.
-4. `CHUNK_SIZE = 200` (then `python ingest.py --rebuild`): smaller chunks split rules from their exceptions.
-5. `MIN_SCORE = 0.8` (the tuned value is 0.01): more hand-offs, including questions the bot could have answered. Too low, and it answers off-topic questions.
+1. `USE_RERANK = False`: the `pipeline` MRR drops, and off-topic questions are no longer cut off by score; only the AI's `NOT_IN_DOCS` reply catches them.
+2. Compare the search modes: `evals.run` always scores `keyword`, `vector` and `hybrid` as search-only rows, whatever `SEARCH_MODE` says, so you can already compare them on `exact_sku` (the textbook winner is keyword; see Results for what actually happened), `paraphrase` (vector wins) and both together (hybrid). `SEARCH_MODE` only changes the `pipeline` row: set it to `"keyword"`, then `"vector"`, and watch that row follow.
+3. `CHUNK_SIZE = 200` (then `python ingest.py --rebuild`): smaller chunks split rules from their exceptions.
+4. `MIN_SCORE = 0.8` (the tuned value is 0.01): more hand-offs, including questions the bot could have answered. Too low, and it answers off-topic questions.
 
 ## Evaluation: hand-written metrics vs RAGAS
 
@@ -163,7 +163,7 @@ MIT: see [LICENSE](LICENSE).
 
 ## Results on the sample data
 
-Run on 2026-12-22 with `SEARCH_MODE="hybrid"`, `CANDIDATES=10`, `TOP_K=4`, `USE_RERANK=True`, `MIN_SCORE=0.01`, `EXCLUDE_ARCHIVED=True`, `CHUNK_SIZE=800`, `gpt-4.1-mini`, `llama-text-embed-v2` and `bge-reranker-v2-m3` (23 questions; RAGAS run twice; after the stop-word and rewrite-prompt fixes found in the first live run). `manuals/sb10_care_guide.md` was added after this run, so these scores do not include it.
+Run on 2026-12-22 with `SEARCH_MODE="hybrid"`, `CANDIDATES=10`, `TOP_K=4`, `USE_RERANK=True`, `MIN_SCORE=0.01`, `CHUNK_SIZE=800`, `gpt-4.1-mini`, `llama-text-embed-v2` and `bge-reranker-v2-m3` (23 questions; RAGAS run twice; after the stop-word and rewrite-prompt fixes found in the first live run). `manuals/sb10_care_guide.md` was added after this run, and an archived 2024 returns policy (hidden by a filter) was removed, so these scores do not reflect either change.
 
 ```
 mode         hit@4     MRR   |  ctx precision  ctx recall
@@ -188,6 +188,5 @@ What we learned:
 - **Vector search beat keyword search even on exact product codes** (`exact_sku` MRR: vector 1.00, keyword 0.88). That's the opposite of the textbook answer. A modern embedding model tells `HX-200` from `HX-300` on this small catalogue. Keyword search slipped because "What does the HX-300 weigh?" shares the words *what* and *does* with the warranty heading "What is not covered… does not cover". Stop-word removal doesn't catch them: a keyword search for just `what` still matched that heading (BM25 score 3.24), while `the` and `not` matched nothing. Keyword search still matters for codes when the catalogue is big or the codes are unusual, so measure on your own data.
 - **Vector search won on paraphrases**, as expected (`paraphrase` MRR: vector 1.00, keyword 0.70).
 - **The cut-off had to be tuned.** At the starting value of 0.3, three real questions (next-day delivery, a sale jacket, import duties) were handed to a person: the right passage was found, but its rerank score was only 0.02–0.04. Off-topic questions top out at about 0.0001, so `MIN_SCORE` went down to 0.01, roughly halfway. After that every real question was answered, and every off-topic question and request for a person was still handed off. The margin is thin on the real-question side (the weakest real question scored 0.02, only 2× the cut-off), so re-tune when you add documents or questions. A wrong hand-off fails safe: it creates a ticket, not a wrong answer.
-- **The archived 2024 policy (60 days) never leaked into an answer.**
 - **The two eval methods disagree in ways you can learn from.** Hand-written hit@4 counts the right *file*; RAGAS checks whether the *chunk* holds the answer. The RAGAS judge barely varied between runs (largest spread 0.08).
 

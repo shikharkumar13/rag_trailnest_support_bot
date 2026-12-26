@@ -20,19 +20,7 @@ from dataclasses import dataclass, field
 
 import config
 
-FIELDS = ["chunk_text", "source", "section", "doc_type", "sku"]   # what Pinecone returns per match
-
-
-def build_filter(doc_type=None):
-    """Metadata filter: skip archived documents, and optionally search only one kind of document."""
-    parts = []
-    if config.EXCLUDE_ARCHIVED:
-        parts.append({"status": {"$eq": "current"}})
-    if doc_type:
-        parts.append({"doc_type": {"$eq": doc_type}})
-    if not parts:
-        return None
-    return parts[0] if len(parts) == 1 else {"$and": parts}
+FIELDS = ["chunk_text", "source", "section"]   # what Pinecone returns per match
 
 
 def score_clauses(query, mode):
@@ -47,17 +35,14 @@ def score_clauses(query, mode):
 def to_passage(match):
     """Pinecone's match -> a plain dict, so no other file needs to know Pinecone's types."""
     return {"id": match.id, "text": match.get("chunk_text", ""), "source": match.get("source", ""),
-            "section": match.get("section", ""), "doc_type": match.get("doc_type", ""),
-            "sku": match.get("sku", ""), "score": float(match.score)}
+            "section": match.get("section", ""), "score": float(match.score)}
 
 
-def hybrid_search(index, query, mode, flt, k):
+def hybrid_search(index, query, mode, k):
     request = {"namespace": config.NAMESPACE, "top_k": k,
                "score_by": score_clauses(query, mode), "include_fields": FIELDS}
     if mode == "hybrid":
         request["fusion"] = {"type": "rrf"}   # two clauses need a fusion rule
-    if flt:
-        request["filter"] = flt
     return [to_passage(m) for m in index.documents.search(**request).matches]
 
 
@@ -87,11 +72,11 @@ class Retrieval:
     notes: list = field(default_factory=list)
 
 
-def retrieve(clients, query, doc_type=None, mode=None, use_rerank=None):
+def retrieve(clients, query, mode=None, use_rerank=None):
     mode = mode or config.SEARCH_MODE
     use_rerank = config.USE_RERANK if use_rerank is None else use_rerank
 
-    candidates = hybrid_search(clients.index, query, mode, build_filter(doc_type), config.CANDIDATES)
+    candidates = hybrid_search(clients.index, query, mode, config.CANDIDATES)
     notes = [f"search ({mode}): {len(candidates)} candidates"]
     if not candidates:
         return Retrieval([], False, notes)

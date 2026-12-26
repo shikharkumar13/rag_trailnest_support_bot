@@ -26,10 +26,9 @@ QUESTIONS_FILE = EVALS_DIR / "eval_questions.json"
 RUN_FILE = EVALS_DIR / "runs" / "latest.json"
 SEARCH_ONLY_MODES = ["keyword", "vector", "hybrid"]
 MODES = SEARCH_ONLY_MODES + ["pipeline"]
-GROUPS = ["exact_sku", "paraphrase", "rule_plus_exception", "archived_trap", "follow_up",
+GROUPS = ["exact_sku", "paraphrase", "rule_plus_exception", "follow_up",
           "off_topic", "handoff_request"]
-SETTINGS = ["SEARCH_MODE", "CANDIDATES", "TOP_K", "USE_RERANK", "MIN_SCORE", "EXCLUDE_ARCHIVED",
-            "CHUNK_SIZE", "OPENAI_MODEL"]
+SETTINGS = ["SEARCH_MODE", "CANDIDATES", "TOP_K", "USE_RERANK", "MIN_SCORE", "CHUNK_SIZE", "OPENAI_MODEL"]
 
 
 def slim(passages):

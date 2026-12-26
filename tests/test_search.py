@@ -5,52 +5,35 @@ from fakes import FakeDoc, FakeIndex, FakePinecone
 
 
 def doc(n, score=0.5):
-    return FakeDoc(f"id{n}", score, chunk_text=f"text {n}", source="faq.md", section="s",
-                   doc_type="faq", sku="")
+    return FakeDoc(f"id{n}", score, chunk_text=f"text {n}", source="faq.md", section="s")
 
 
 def three_passages():
-    return search.hybrid_search(FakeIndex([doc(1), doc(2), doc(3)]), "q", "hybrid", None, 10)
-
-
-def test_filter_excludes_archived_documents_by_default():
-    assert search.build_filter() == {"status": {"$eq": "current"}}
-
-
-def test_filter_adds_the_doc_type():
-    assert search.build_filter("product") == {
-        "$and": [{"status": {"$eq": "current"}}, {"doc_type": {"$eq": "product"}}]}
-
-
-def test_archived_filter_can_be_switched_off(monkeypatch):
-    monkeypatch.setattr(config, "EXCLUDE_ARCHIVED", False)
-    assert search.build_filter() is None
-    assert search.build_filter("faq") == {"doc_type": {"$eq": "faq"}}
+    return search.hybrid_search(FakeIndex([doc(1), doc(2), doc(3)]), "q", "hybrid", 10)
 
 
 def test_hybrid_mode_sends_text_and_embed_clauses_fused_by_rrf():
     index = FakeIndex([doc(1)])
-    search.hybrid_search(index, "HX-200 weight", "hybrid", None, 10)
+    search.hybrid_search(index, "HX-200 weight", "hybrid", 10)
     sent = index.searches[0]
     assert [c["type"] for c in sent["score_by"]] == ["text", "embed"]
     assert all(c["fields"] == ["chunk_text"] and c["query"] == "HX-200 weight" for c in sent["score_by"])
-    assert sent["fusion"] == {"type": "rrf"} and sent["top_k"] == 10 and "filter" not in sent
+    assert sent["fusion"] == {"type": "rrf"} and sent["top_k"] == 10
     assert sent["namespace"] == config.NAMESPACE and "chunk_text" in sent["include_fields"]
 
 
 def test_single_modes_send_one_clause_and_no_fusion():
     for mode, kind in (("keyword", "text"), ("vector", "embed")):
         index = FakeIndex()
-        search.hybrid_search(index, "q", mode, {"status": {"$eq": "current"}}, 5)
+        search.hybrid_search(index, "q", mode, 5)
         sent = index.searches[0]
         assert [c["type"] for c in sent["score_by"]] == [kind]
-        assert "fusion" not in sent and sent["filter"] == {"status": {"$eq": "current"}}
+        assert "fusion" not in sent
 
 
 def test_matches_become_plain_passages():
-    [p] = search.hybrid_search(FakeIndex([doc(1, 0.03)]), "q", "hybrid", None, 10)
-    assert p == {"id": "id1", "text": "text 1", "source": "faq.md", "section": "s",
-                 "doc_type": "faq", "sku": "", "score": 0.03}
+    [p] = search.hybrid_search(FakeIndex([doc(1, 0.03)]), "q", "hybrid", 10)
+    assert p == {"id": "id1", "text": "text 1", "source": "faq.md", "section": "s", "score": 0.03}
 
 
 def test_rerank_reorders_and_replaces_scores():
@@ -92,11 +75,10 @@ def test_retrieve_with_no_matches_skips_rerank():
     assert found.passages == [] and pc.calls == []
 
 
-def test_retrieve_passes_doc_type_and_mode():
+def test_retrieve_passes_the_mode():
     index = FakeIndex([doc(1)])
-    search.retrieve(Clients(FakePinecone(), index, None), "q", doc_type="manual", mode="keyword", use_rerank=False)
+    search.retrieve(Clients(FakePinecone(), index, None), "q", mode="keyword", use_rerank=False)
     sent = index.searches[0]
-    assert sent["filter"]["$and"][1] == {"doc_type": {"$eq": "manual"}}
     assert [c["type"] for c in sent["score_by"]] == ["text"]
 
 

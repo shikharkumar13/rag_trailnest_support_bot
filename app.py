@@ -4,7 +4,7 @@ TrailNest support bot in the browser.
     python -m streamlit run app.py      (http://localhost:8501)
 
 Same pipeline as main.py. Differences: each visitor's conversation lives in their own browser
-session (st.session_state), there's a doc-type filter in the sidebar, and feedback is a 👍/👎 button.
+session (st.session_state), and feedback is a 👍/👎 button.
 """
 
 import time
@@ -21,8 +21,6 @@ import prompts  # noqa: E402
 import safety  # noqa: E402
 from clients import SetupError, connect  # noqa: E402
 from rag import answer_question  # noqa: E402
-
-DOC_TYPES = {"Everything": None, "Products": "product", "Policies": "policy", "Manuals": "manual", "FAQ": "faq"}
 
 
 @st.cache_resource(show_spinner="Connecting to Pinecone...")
@@ -101,7 +99,7 @@ def handoff_form():
             st.rerun()
 
 
-def handle_question(question, clients, doc_type):
+def handle_question(question, clients):
     check = safety.check_question(question)
     if not check.allowed:
         for note in check.notes:
@@ -114,7 +112,7 @@ def handle_question(question, clients, doc_type):
         st.markdown(check.text)
     with st.chat_message("assistant"):
         with st.spinner("Searching our help documents..."):
-            result = answer_question(check.text, history_for_ai(), clients, doc_type=doc_type)
+            result = answer_question(check.text, history_for_ai(), clients)
     # Save the checked messages; the rerun below draws them.
     st.session_state.messages += [
         {"role": "user", "text": check.text, "notes": check.notes},
@@ -142,7 +140,6 @@ def main():
             st.success(f"AI: OpenAI ({config.OPENAI_MODEL})")
         else:
             st.warning("Offline mode (no OPENAI_API_KEY): answers are the matching passages.")
-        doc_type = DOC_TYPES[st.selectbox("Search in", list(DOC_TYPES))]
         show_debug = st.toggle("Show debug notes")
         if st.button("Clear conversation"):
             st.session_state.messages, st.session_state.pending_handoff = [], None
@@ -157,7 +154,7 @@ def main():
     if ticket_id := st.session_state.pop("last_ticket", None):
         st.success(f"Ticket {ticket_id} created. A person will reply within one working day.")
     if question := st.chat_input("e.g. Can I return a used sleeping bag?"):
-        handle_question(question, clients, doc_type)
+        handle_question(question, clients)
 
 
 main()

@@ -89,7 +89,7 @@ def hand_off(reason, query, notes, passages=()):
 
 # ---------------------------------------------------------------- The whole pipeline
 
-def answer_question(question, history, clients, doc_type=None):
+def answer_question(question, history, clients):
     """Answer one question. `history` = recent messages; `clients` = clients.Clients."""
     notes = []
 
@@ -105,7 +105,7 @@ def answer_question(question, history, clients, doc_type=None):
 
     # 2. RETRIEVE: hybrid search + rerank.
     try:
-        found = search.retrieve(clients, query, doc_type=doc_type)
+        found = search.retrieve(clients, query)
     except Exception as error:
         notes.append(f"search error: {type(error).__name__}")
         return hand_off(handoff.SEARCH_UNAVAILABLE, query, notes)

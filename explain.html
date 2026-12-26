@@ -144,7 +144,7 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 <li><strong>Find the files.</strong> <code>ingest.py</code> collects every <code>.md</code>, <code>.csv</code> and <code>.pdf</code> file under <code>data/</code>.</li>
 <li><strong>See what changed.</strong> It compares each file's fingerprint (a SHA-256 hash) with the one saved last time. Unchanged files are skipped.</li>
 <li><strong>Cut files into chunks.</strong> A chunk is a small piece of text that can be found on its own.</li>
-<li><strong>Attach labels.</strong> Each chunk records its source, section, document type, product code and status.</li>
+<li><strong>Attach labels.</strong> Each chunk records its source and section.</li>
 <li><strong>Upload the text.</strong> Pinecone turns it into embeddings itself, so this project has no embedding code.</li>
 <li><strong>Tidy up.</strong> It deletes chunks that no longer exist, saves the new fingerprints, and waits until Pinecone shows the right number of records.</li>
 </ol>
@@ -209,10 +209,7 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
   "_id": "returns_policy.md#4",
   "chunk_text": "Returns Policy › Exceptions\nItems marked \"Final sale\" cannot be returned...",
   "source": "returns_policy.md",
-  "section": "Exceptions",
-  "doc_type": "policy",
-  "sku": "",
-  "status": "current"
+  "section": "Exceptions"
 }</code></pre>
 
 <h3>Embeddings: compare text by meaning</h3>
@@ -227,11 +224,8 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 <p>That number says the passage ranked well. It doesn't say the passage is relevant, because even for a nonsense question something has to come first.</p></div>
 
 <h3>Reranking: read the best candidates more carefully</h3>
-<p>Search is quick because the chunks were processed before the question arrived. A reranker reads the question and a passage <em>together</em>, which is slower but more accurate. So search narrows 48 chunks to 10, and the reranker picks the best 4.</p>
+<p>Search is quick because the chunks were processed before the question arrived. A reranker reads the question and a passage <em>together</em>, which is slower but more accurate. So search narrows 45 chunks to 10, and the reranker picks the best 4.</p>
 <p>Rerank scores do reflect relevance. In the saved run, off-topic questions reached about 0.0001 at most, while the weakest real question scored 0.02. The cut-off, <code>MIN_SCORE = 0.01</code>, sits between them.</p>
-
-<h3>Metadata filtering: keep the wrong documents out</h3>
-<p><code>returns_policy_2024.md</code> is an old policy that promises 60 days. It looks just as relevant as the current one, which says 30. Search can't tell which is in force, but the label <code>status: archived</code> can. Every search asks for <code>status = current</code>. The web app's "Search in" menu uses the same idea with <code>doc_type</code>.</p>
 
 <h3>Query rewriting: make follow-ups searchable</h3>
 <p>"How long is its warranty?" doesn't name a product. With the recent conversation, the model turned it into "How long is the warranty for the HX-200 tent?", which searches well. The model replies in JSON, so the code can read the question and the three hand-off flags separately.</p>
@@ -290,7 +284,6 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 <tr><td><code>TOP_K</code></td><td class="n">4</td><td>Passages the AI sees.</td></tr>
 <tr><td><code>USE_RERANK</code></td><td>True</td><td>Turn off to save quota.</td></tr>
 <tr><td><code>MIN_SCORE</code></td><td class="n">0.01</td><td>Hand off below this rerank score.</td></tr>
-<tr><td><code>EXCLUDE_ARCHIVED</code></td><td>True</td><td>Hide old documents.</td></tr>
 <tr><td><code>HISTORY_WINDOW</code></td><td class="n">6</td><td>Recent messages sent to the AI.</td></tr>
 </tbody></table></div></div>
 <div class="file"><h4>clients.py</h4>
@@ -300,7 +293,6 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 <div class="file"><h4>ingest.py</h4>
 <p>The indexing program: reads <code>data/</code>, makes chunks and keeps Pinecone in step with your files.</p>
 <ul>
-<li><code>read_front_matter()</code> reads the labels at the top of a Markdown file.</li>
 <li><code>chunk_markdown()</code>, <code>product_text()</code> and <code>split_long()</code> do the cutting.</li>
 <li><code>load_file()</code> turns one file into records with stable ids such as <code>faq.md#3</code>. Uploading the same id again replaces the record, so you don't get duplicates.</li>
 <li><code>plan_sync()</code> lists new, edited and removed files. <code>sync()</code> applies those changes.</li>
@@ -311,7 +303,6 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 <div class="file"><h4>search.py</h4>
 <p>Finds the best passages for a question. <code>retrieve()</code> is the main function and calls the rest:</p>
 <ul>
-<li><code>build_filter()</code> leaves out archived documents and can limit the document type.</li>
 <li><code>hybrid_search()</code> sends the keyword and meaning searches to Pinecone in one request.</li>
 <li><code>rerank()</code> reorders the candidates, or keeps the search order if the reranker fails.</li>
 </ul>
@@ -343,13 +334,12 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 <div class="file"><h4>main.py</h4>
 <p>The terminal chat. It connects, picks up the saved conversation, then loops: read a question, run the pipeline, print the answer, ask for a rating or an email. Type <code>/clear</code> to forget the conversation and <code>quit</code> to exit.</p></div>
 <div class="file"><h4>app.py</h4>
-<p>The Streamlit web chat, using the same pipeline. It adds a password screen, question limits, a document filter, a debug switch, thumbs buttons and a hand-off form. Streamlit runs the whole file again after every click, so messages live in <code>st.session_state</code>, and <code>@st.cache_resource</code> keeps the connections open between runs.</p></div>
+<p>The Streamlit web chat, using the same pipeline. It adds a password screen, question limits, a debug switch, thumbs buttons and a hand-off form. Streamlit runs the whole file again after every click, so messages live in <code>st.session_state</code>, and <code>@st.cache_resource</code> keeps the connections open between runs.</p></div>
 
 <h3>The shop's documents: <code>data/</code></h3>
-<p>All made up for this project. Together they produce 48 chunks, and several contain a deliberate trap.</p>
+<p>All made up for this project. Together they produce 45 chunks, and several contain a deliberate trap.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>File</th><th>Chunks</th><th>What it holds and tests</th></tr></thead><tbody>
 <tr><td><code>returns_policy.md</code></td><td class="n">6</td><td>The current 30-day policy. The rule and its exceptions are in different chunks.</td></tr>
-<tr><td><code>returns_policy_2024.md</code></td><td class="n">3</td><td>The old 60-day policy. Tests the archive filter.</td></tr>
 <tr><td><code>shipping.md</code></td><td class="n">5</td><td>Delivery times and prices, with exceptions for Scottish islands and other areas.</td></tr>
 <tr><td><code>warranty.md</code></td><td class="n">5</td><td>1 year for products, 2 years for tents, and what isn't covered.</td></tr>
 <tr><td><code>faq.md</code></td><td class="n">10</td><td>Short answers about payment, accounts and orders. Repeats some policy facts.</td></tr>
@@ -359,7 +349,7 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 </tbody></table></div>
 
 <h3>Quality measurement: <code>evals/</code></h3>
-<div class="file"><h4>evals/eval_questions.json</h4><p>The 23 test questions, with correct answers and the files that should be found. They cover product codes, paraphrases, rules with exceptions, the archived trap, follow-ups, off-topic questions and requests for a person.</p></div>
+<div class="file"><h4>evals/eval_questions.json</h4><p>The 23 test questions, with correct answers and the files that should be found. They cover product codes, paraphrases, rules with exceptions, follow-ups, off-topic questions and requests for a person.</p></div>
 <div class="file"><h4>evals/run.py</h4><p>Runs every question through the bot once and saves the results. For on-topic questions it also saves what keyword, vector and hybrid search find on their own. Both scorers read this file, so they judge the same answers.</p></div>
 <div class="file"><h4>evals/basic.py</h4><p>Calculates hit@4, MRR and hand-off accuracy with short, readable code, plus one AI call per answer to check that it is supported.</p></div>
 <div class="file"><h4>evals/ragas_eval.py</h4><p>Scores the same run with the RAGAS library. AI judges can vary, so <code>--repeat 3</code> scores three times and reports the spread.</p></div>
@@ -367,16 +357,16 @@ dt{font-weight:700;margin-top:12px}dd{margin:0}
 <div class="file"><h4>evals/__init__.py</h4><p>An empty file that marks the folder as a Python package, for commands such as <code>python -m evals.run</code>.</p></div>
 
 <h3>Automated tests: <code>tests/</code></h3>
-<p>Evaluation asks whether the answers are good. Tests ask whether the code does what it should. There are 154 tests, and all of them passed in about a second when this page was written.</p>
+<p>Evaluation asks whether the answers are good. Tests ask whether the code does what it should. There are 146 tests, and all of them passed in about a second when this page was written.</p>
 <div class="scroll"><table class="stack"><thead><tr><th>File</th><th>Tests</th><th>What it checks</th></tr></thead><tbody>
 <tr><td><code>conftest.py</code></td><td>setup</td><td>Blanks the API keys before every test, so none can reach a real service.</td></tr>
 <tr><td><code>fakes.py</code></td><td>helper</td><td>Fake Pinecone and OpenAI objects that return prepared replies.</td></tr>
 <tr><td><code>test_config.py</code></td><td class="n">4</td><td>Paths and settings make sense, and <code>.env</code> wins over old shell values.</td></tr>
 <tr><td><code>test_clients.py</code></td><td class="n">7</td><td>Bad keys and connection failures give friendly messages.</td></tr>
-<tr><td><code>test_data.py</code></td><td class="n">5</td><td>The sample documents have their labels and traps.</td></tr>
-<tr><td><code>test_ingest_chunking.py</code></td><td class="n">13</td><td>Files are cut and labelled correctly.</td></tr>
+<tr><td><code>test_data.py</code></td><td class="n">3</td><td>The sample documents have their traps.</td></tr>
+<tr><td><code>test_ingest_chunking.py</code></td><td class="n">10</td><td>Files are cut and labelled correctly.</td></tr>
 <tr><td><code>test_ingest_sync.py</code></td><td class="n">9</td><td>Only changed files are uploaded, and old chunks are removed.</td></tr>
-<tr><td><code>test_search.py</code></td><td class="n">14</td><td>Filters, search modes, and reranking.</td></tr>
+<tr><td><code>test_search.py</code></td><td class="n">11</td><td>Search modes and reranking.</td></tr>
 <tr><td><code>test_rag.py</code></td><td class="n">17</td><td>The full pipeline: hand-offs, citations, and failures.</td></tr>
 <tr><td><code>test_safety.py</code></td><td class="n">14</td><td>Blocking, and personal-data removal.</td></tr>
 <tr><td><code>test_memory.py</code></td><td class="n">7</td><td>Saving, trimming and broken history files.</td></tr>
@@ -484,10 +474,9 @@ python -m evals.compare</code></pre>
 <li><strong>The injection check catches known phrases only.</strong> The stronger protection is that the bot has no power to change anything.</li>
 <li><strong>The cut-off has a thin margin.</strong> The weakest real question scored only twice the limit, so check it again when documents change.</li>
 </ul>
-<h3>Four good experiments</h3>
+<h3>Three good experiments</h3>
 <p>Change one setting in <code>config.py</code>, then run <code>python -m evals.run</code> and <code>python -m evals.basic</code>.</p>
 <ol>
-<li><code>EXCLUDE_ARCHIVED = False</code>: see whether the old 60-day policy gets into answers.</li>
 <li><code>USE_RERANK = False</code>: watch the ranking get worse and the relevance cut-off disappear.</li>
 <li><code>CHUNK_SIZE = 200</code>: run <code>python ingest.py --rebuild</code> first. Rules get separated from their exceptions.</li>
 <li><code>MIN_SCORE = 0.8</code>: the bot becomes too cautious and hands off questions it could answer.</li>
@@ -500,13 +489,12 @@ python -m evals.compare</code></pre>
 <div><dt>API key</dt><dd>A secret password that lets a program use an online service.</dd></div>
 <div><dt>Chunk</dt><dd>A small piece of a document, stored and found on its own. Called a passage once it is found.</dd></div>
 <div><dt>Embedding</dt><dd>A list of numbers that represents the meaning of a text.</dd></div>
-<div><dt>Front matter</dt><dd>The label block between <code>---</code> lines at the top of a Markdown file.</dd></div>
 <div><dt>Grounded answer</dt><dd>An answer based on supplied text, not on the model's memory.</dd></div>
 <div><dt>Hallucination</dt><dd>A statement a model makes up and presents as fact.</dd></div>
 <div><dt>Index</dt><dd>A collection of records organised for fast searching.</dd></div>
 <div><dt>JSON and JSONL</dt><dd>Text formats for structured data. JSONL has one JSON object per line.</dd></div>
 <div><dt>LLM</dt><dd>Large language model: an AI that reads and writes text, such as GPT.</dd></div>
-<div><dt>Metadata</dt><dd>Labels about a piece of data, such as its source or status.</dd></div>
+<div><dt>Metadata</dt><dd>Labels about a piece of data, such as its source or section.</dd></div>
 <div><dt>Prompt</dt><dd>The text and instructions sent to a language model.</dd></div>
 <div><dt>SKU</dt><dd>A shop's product code, such as HX-200.</dd></div>
 <div><dt>Upsert</dt><dd>Update a record if it exists, or insert it if it doesn't.</dd></div>

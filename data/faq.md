@@ -1,7 +1,3 @@
----
-doc_type: faq
-status: current
----
 # TrailNest FAQ
 
 ## Which payment methods do you accept?

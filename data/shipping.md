@@ -1,7 +1,3 @@
----
-doc_type: policy
-status: current
----
 # Shipping and Delivery
 
 ## UK delivery options

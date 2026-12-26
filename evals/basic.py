@@ -22,7 +22,7 @@ from evals.run import MODES, RUN_FILE, run_warnings
 BASIC_FILE = RUN_FILE.parent / "basic.json"
 K = 4
 HIT = f"hit@{K}"      # the label used in scores and reports
-GROUP_ORDER = ["all", "exact_sku", "paraphrase", "rule_plus_exception", "archived_trap", "follow_up"]
+GROUP_ORDER = ["all", "exact_sku", "paraphrase", "rule_plus_exception", "follow_up"]
 
 
 def source_file(source):

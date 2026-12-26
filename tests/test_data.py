@@ -7,28 +7,8 @@ import config
 DATA = config.DATA_DIR
 
 
-def front_matter(path):
-    text = path.read_text(encoding="utf-8")
-    assert text.startswith("---\n"), f"{path.name} needs a front-matter block"
-    header = text[4:].split("\n---\n")[0]
-    return dict(line.split(": ", 1) for line in header.splitlines())
-
-
-def test_every_markdown_file_declares_its_metadata():
-    for path in DATA.glob("*.md"):
-        meta = front_matter(path)
-        assert meta["doc_type"] in ("faq", "policy")
-        assert meta["status"] in ("current", "archived")
-
-
-def test_only_the_2024_returns_policy_is_archived():
-    archived = [p.name for p in DATA.glob("*.md") if front_matter(p)["status"] == "archived"]
-    assert archived == ["returns_policy_2024.md"]
-
-
-def test_the_archived_trap_is_set():
+def test_the_current_rule_is_in_two_documents():
     assert "30 days" in (DATA / "returns_policy.md").read_text(encoding="utf-8")
-    assert "60 days" in (DATA / "returns_policy_2024.md").read_text(encoding="utf-8")
     assert "30 days" in (DATA / "faq.md").read_text(encoding="utf-8")   # the "unlabelled place" eval case
 
 

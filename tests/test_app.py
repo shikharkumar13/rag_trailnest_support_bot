@@ -35,7 +35,7 @@ QUESTION = "How long do I have to return a tent?"
 
 def fake_clients(*llm_replies):
     doc = FakeDoc("id1", 0.02, chunk_text="Return within 30 days.", source="returns_policy.md",
-                  section="Return window", doc_type="policy", sku="")
+                  section="Return window")
     return Clients(FakePinecone([(0, 0.9)]), FakeIndex([doc]), FakeLLM(*llm_replies))
 
 

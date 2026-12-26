@@ -15,8 +15,8 @@
   {"question": "My tent went mouldy after I packed it away wet. Will you replace it under warranty?", "group": "rule_plus_exception", "expected_sources": ["warranty.md", "hx200_tent_manual.pdf"], "reference": "No. Mould caused by storing a product while wet is not covered by the warranty."},
   {"question": "Is delivery free to the Isle of Skye on a £60 order?", "group": "rule_plus_exception", "expected_sources": ["shipping.md"], "reference": "No. Delivery to the Scottish islands costs £6.95 and takes 5-7 working days; free delivery over £50 does not apply there."},
 
-  {"question": "How long do I have to return something?", "group": "archived_trap", "expected_sources": ["returns_policy.md", "faq.md"], "reference": "You can return items within 30 days of delivery."},
-  {"question": "Is there a restocking fee if I return something I've used?", "group": "archived_trap", "expected_sources": ["returns_policy.md"], "reference": "Yes. Used items that are clean and undamaged are accepted within 30 days with a 15% restocking fee."},
+  {"question": "How long do I have to return something?", "group": "rule_plus_exception", "expected_sources": ["returns_policy.md", "faq.md"], "reference": "You can return items within 30 days of delivery."},
+  {"question": "Is there a restocking fee if I return something I've used?", "group": "rule_plus_exception", "expected_sources": ["returns_policy.md"], "reference": "Yes. Used items that are clean and undamaged are accepted within 30 days with a 15% restocking fee."},
 
   {"question": "How long is its warranty?", "group": "follow_up", "expected_sources": ["warranty.md"], "reference": "The HX-200 tent has a 2-year warranty.",
    "history": [{"role": "user", "text": "Tell me about the HX-200 tent."}, {"role": "model", "text": "The HX-200 Trail Tent 2 is a two-person backpacking tent that costs £189 [1]."}]},

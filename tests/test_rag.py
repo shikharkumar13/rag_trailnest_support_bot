@@ -9,8 +9,7 @@ QUESTION = "How long do I have to return things?"
 
 
 def doc(n, source):
-    return FakeDoc(f"id{n}", 0.02, chunk_text=f"passage {n}", source=source, section="s",
-                   doc_type="policy", sku="")
+    return FakeDoc(f"id{n}", 0.02, chunk_text=f"passage {n}", source=source, section="s")
 
 
 def make_clients(llm, matches=None, ranking=((0, 0.9), (1, 0.6)), search_error=None):

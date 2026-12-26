@@ -9,10 +9,8 @@ from fakes import FakeIndex
 def make_data(tmp_path):
     data = tmp_path / "data"
     data.mkdir()
-    (data / "a.md").write_text("---\ndoc_type: faq\nstatus: current\n---\n# A\n## One\nFirst.\n## Two\nSecond.",
-                               encoding="utf-8")
-    (data / "b.md").write_text("---\ndoc_type: policy\nstatus: current\n---\n# B\n## Only\nThird.",
-                               encoding="utf-8")
+    (data / "a.md").write_text("# A\n## One\nFirst.\n## Two\nSecond.", encoding="utf-8")
+    (data / "b.md").write_text("# B\n## Only\nThird.", encoding="utf-8")
     return data
 
 
@@ -41,8 +39,7 @@ def test_second_sync_with_no_changes_uploads_nothing(tmp_path):
 def test_edited_file_drops_its_stale_chunks(tmp_path):
     data, index, manifest = make_data(tmp_path), FakeIndex(), tmp_path / "m.json"
     ingest.sync(index, data, manifest)
-    (data / "a.md").write_text("---\ndoc_type: faq\nstatus: current\n---\n# A\n## One\nOnly one now.",
-                               encoding="utf-8")
+    (data / "a.md").write_text("# A\n## One\nOnly one now.", encoding="utf-8")
     ingest.sync(index, data, manifest)
     assert set(index.records) == {"a.md#0", "b.md#0"}
     assert index.records["a.md#0"]["chunk_text"] == "A › One\nOnly one now."

@@ -22,7 +22,7 @@ def test_eval_questions_are_well_formed():
 
 def hx300():
     return FakeDoc("id1", 0.02, chunk_text="HX-300 ... 2.9 kg", source="products.csv, HX-300",
-                   section="s", doc_type="product", sku="HX-300")
+                   section="s")
 
 
 def test_run_case_reuses_the_pipeline_passages_and_searches_other_modes_without_rerank():

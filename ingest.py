@@ -1,7 +1,7 @@
 """
 STEP 1 OF RAG: turn the shop's documents into searchable records in Pinecone.
 
-    load  ->  chunk (one strategy per file type)  ->  add metadata  ->  upsert text to Pinecone
+    load  ->  chunk (one strategy per file type)  ->  add source  ->  upsert text to Pinecone
 
 Pinecone embeds the text itself (integrated embedding) and also indexes it for keyword
 (full-text) search, so we only ever send plain text.
@@ -28,28 +28,7 @@ from clients import SetupError, pinecone_unreachable
 SUPPORTED = (".md", ".csv", ".pdf")
 
 
-# ---------------------------------------------------------------- 1. Read
-
-def read_front_matter(text):
-    """Split a '---' metadata block off the top of a Markdown file. Returns (metadata, body).
-
-        ---
-        doc_type: policy
-        status: archived
-        ---
-    """
-    if not text.startswith("---\n"):
-        return {}, text
-    header, _, body = text[4:].partition("\n---\n")
-    meta = {}
-    for line in header.splitlines():
-        key, sep, value = line.partition(":")
-        if sep:
-            meta[key.strip()] = value.strip()
-    return meta, body
-
-
-# ---------------------------------------------------------------- 2. Chunk
+# ---------------------------------------------------------------- 1. Chunk
 
 def split_long(text, size, overlap):
     """Cut text longer than `size` at natural break points: paragraphs, lines, sentences, words."""
@@ -94,7 +73,7 @@ def product_text(row):
             f"{row['colour']}, {row['weight_kg']} kg. {row['description']}")
 
 
-# ---------------------------------------------------------------- 3. Records
+# ---------------------------------------------------------------- 2. Records
 
 def load_file(path, data_dir=None):
     """Read one file and return its Pinecone records, with ids '<file>#<n>'.
@@ -108,17 +87,13 @@ def load_file(path, data_dir=None):
     pieces = []
 
     if suffix == ".md":
-        meta, body = read_front_matter(path.read_text(encoding="utf-8"))
-        for section, text in chunk_markdown(body):
-            pieces.append({"chunk_text": text, "source": path.name, "section": section,
-                           "doc_type": meta.get("doc_type", "policy"), "sku": meta.get("sku", ""),
-                           "status": meta.get("status", "current")})
+        for section, text in chunk_markdown(path.read_text(encoding="utf-8")):
+            pieces.append({"chunk_text": text, "source": path.name, "section": section})
     elif suffix == ".csv":
         with path.open(newline="", encoding="utf-8") as f:
             for row in csv.DictReader(f):
                 pieces.append({"chunk_text": product_text(row), "source": f"{path.name}, {row['sku']}",
-                               "section": row["name"], "doc_type": "product", "sku": row["sku"],
-                               "status": "current"})
+                               "section": row["name"]})
     elif suffix == ".pdf":
         for page_number, page in enumerate(PdfReader(path).pages, start=1):
             text = (page.extract_text() or "").strip()   # a scanned (image-only) page gives ""
@@ -127,8 +102,7 @@ def load_file(path, data_dir=None):
             for piece in split_long(text, config.CHUNK_SIZE, config.CHUNK_OVERLAP):
                 pieces.append({"chunk_text": f"{path.name} › page {page_number}\n{piece.strip()}",
                                "source": f"{path.name}, page {page_number}",
-                               "section": f"page {page_number}", "doc_type": "manual", "sku": "",
-                               "status": "current"})
+                               "section": f"page {page_number}"})
 
     pieces = [p for p in pieces if p["chunk_text"].strip()]   # Pinecone rejects empty embed fields
     return [{"_id": f"{key}#{n}", **piece} for n, piece in enumerate(pieces)]
@@ -141,7 +115,7 @@ def data_files(data_dir=None):
     return sorted(p for p in files if not any(part.startswith(".") for part in p.relative_to(data_dir).parts))
 
 
-# ---------------------------------------------------------------- 4. What changed since last time?
+# ---------------------------------------------------------------- 3. What changed since last time?
 
 def file_hash(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
@@ -162,7 +136,7 @@ def plan_sync(current_hashes, manifest):
     return changed, removed
 
 
-# ---------------------------------------------------------------- 5. Talk to Pinecone
+# ---------------------------------------------------------------- 4. Talk to Pinecone
 
 def upsert_records(index, records):
     for start in range(0, len(records), config.UPSERT_BATCH):   # max 96 per call
@@ -264,13 +238,12 @@ def show_search(question):
         clients = connect()
     except SetupError as error:
         sys.exit(str(error))
-    flt = search.build_filter()
     for mode in ("keyword", "vector", "hybrid"):
         print(f"\n== {mode}")
-        for p in search.hybrid_search(clients.index, question, mode, flt, config.CANDIDATES):
+        for p in search.hybrid_search(clients.index, question, mode, config.CANDIDATES):
             print(f"  {p['score']:.4f}  [{p['source']}]  {p['text'][:70]!r}")
     print("\n== hybrid + rerank (these scores are what MIN_SCORE is compared with)")
-    candidates = search.hybrid_search(clients.index, question, "hybrid", flt, config.CANDIDATES)
+    candidates = search.hybrid_search(clients.index, question, "hybrid", config.CANDIDATES)
     ranked, note = search.rerank(clients.pc, question, candidates, config.TOP_K)
     for p in ranked:
         print(f"  {p['score']:.4f}  [{p['source']}]  {p['text'][:70]!r}")

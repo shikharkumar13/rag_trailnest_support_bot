@@ -1,7 +1,3 @@
----
-doc_type: policy
-status: current
----
 # Warranty
 
 ## Standard warranty

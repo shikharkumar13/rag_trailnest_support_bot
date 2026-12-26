@@ -1,7 +1,3 @@
----
-doc_type: policy
-status: current
----
 # Returns Policy
 
 ## Return window

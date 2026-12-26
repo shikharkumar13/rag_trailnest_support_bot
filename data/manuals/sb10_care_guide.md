@@ -1,8 +1,3 @@
----
-doc_type: manual
-status: current
-sku: SB-10
----
 # SB-10 Summit Down Bag Care Guide
 
 ## Washing and drying
