@@ -135,13 +135,140 @@ Chat commands: `/clear` forgets the conversation, `quit` exits.
 
 ## Deploy to Railway
 
-1. Run `python ingest.py` on your computer first, so the Pinecone index exists.
-2. In Railway, create a project from this GitHub repo and set the start command:
-   `python -m streamlit run app.py --server.address 0.0.0.0 --server.port $PORT`
-3. Add the variables `PINECONE_API_KEY`, `OPENAI_API_KEY`, `APP_PASSWORD` (long and random) and
-   `RAILPACK_PYTHON_VERSION=3.12`. Without `APP_PASSWORD` the app stays locked on Railway.
-4. Optional: change `SESSION_QUESTION_LIMIT` (10) and `DAILY_QUESTION_LIMIT` (15). Keep one replica: each counts separately.
-5. Generate a domain under Networking.
+This puts the web app (`app.py`) online behind a password. Railway's button names can change; these were
+checked against its docs in December 2026.
+
+### Before you start
+
+You need:
+
+- a [Railway](https://railway.com) account with your GitHub account linked. Check the [current plans](https://docs.railway.com/pricing/plans) for costs
+- this project in a GitHub repository that you own (fork it, or push your copy)
+- your Pinecone and OpenAI API keys
+- a monthly budget set in your OpenAI account, because visitors' questions spend your credit
+
+### Step 1: build the Pinecone index from your computer
+
+The web app only reads the index. It never creates it. In the project folder, with your `.env` filled in:
+
+```bash
+python ingest.py
+```
+
+Wait for `[ingest] Done: 45 records in 'trailnest-support'.` (your number changes if you edit `data/`).
+
+### Step 2: choose a password
+
+Make a long random one, and save it in your password manager:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(24))"
+```
+
+### Step 3: push your code to GitHub
+
+```bash
+git status                  # .env must NOT be in the list
+git push origin main
+```
+
+`.env` is in `.gitignore`, so your keys stay on your computer. You give them to Railway in step 5.
+
+### Step 4: create the Railway project
+
+1. Open the [Railway dashboard](https://railway.com/dashboard) and click **New Project**.
+2. Choose **GitHub repo**. If your repository isn't listed, give the Railway GitHub app access to it.
+3. Click your repository, then choose **Add variables** (not **Deploy Now**, because the app isn't set up yet).
+
+### Step 5: add the variables
+
+In the service's **Variables** tab, click **New Variable** for each one, or paste them all into the **RAW Editor**:
+
+```
+PINECONE_API_KEY=your-pinecone-key
+OPENAI_API_KEY=your-openai-key
+APP_PASSWORD=the-password-from-step-2
+RAILPACK_PYTHON_VERSION=3.12
+```
+
+| Variable | Needed? | What it does |
+|---|---|---|
+| `PINECONE_API_KEY` | yes | must belong to the same Pinecone project you used in step 1 |
+| `OPENAI_API_KEY` | yes | without it, the app only shows the matching passages |
+| `APP_PASSWORD` | yes | without it, the app stays locked on Railway |
+| `RAILPACK_PYTHON_VERSION` | recommended | the Python version this project is tested on |
+| `PINECONE_INDEX` | only if you changed it | the index name, `trailnest-support` by default |
+| `OPENAI_MODEL` | optional | `gpt-4.1-mini` by default |
+| `SESSION_QUESTION_LIMIT` | optional | questions per browser session, 10 by default |
+| `DAILY_QUESTION_LIMIT` | optional | questions a day for all visitors together, 15 by default |
+
+Don't add `PORT`: Railway sets it.
+
+### Step 6: set the start command
+
+In the service's **Settings**, find the **Start Command** setting and enter:
+
+```
+python -m streamlit run app.py --server.address 0.0.0.0 --server.port $PORT
+```
+
+**Don't skip this.** Without it, Railway finds `main.py` and starts the terminal chat, not the web app.
+
+While you are in **Settings**:
+
+- Keep **one replica**: each replica counts the daily questions separately.
+- Optional: add an HTTP **healthcheck** with the path `/_stcore/health`. Railway then switches to a new version only once it responds.
+
+### Step 7: deploy
+
+Click **Deploy** to apply your changes. Open the **Deployments** tab and follow the logs. The app has started when
+you see `You can now view your Streamlit app in your browser`. Ignore the addresses printed below it.
+
+### Step 8: get a public address
+
+In **Settings → Networking → Public Networking**, click **Generate Domain**. If it asks for a port, use the one the app
+is listening on, shown in the deploy logs. You get an address ending in `.up.railway.app`.
+
+### Step 9: check that it works
+
+1. Open the address. You should see a password box. Log in.
+2. The sidebar should say `AI: OpenAI (gpt-4.1-mini)`.
+3. Ask "How long do I have to return something?". It should say 30 days, with a source.
+4. Ask "What is the capital of Australia?". It should offer to pass you to a person.
+
+### Updating it later
+
+| You changed | What to do |
+|---|---|
+| a file in `data/` | run `python ingest.py` on your computer. No deploy is needed, but push the file too, so GitHub matches |
+| code or `config.py` | push to `main`. Railway deploys it by itself if autodeploy is on |
+| `CHUNK_SIZE` or `CHUNK_OVERLAP` | run `python ingest.py --rebuild`, then push |
+| a key, the password or a limit | edit it in **Variables**, then deploy the change |
+
+If an update breaks the app, open **Deployments**, click the three dots on the last good one and choose **Rollback**.
+
+### If something goes wrong
+
+Some messages mention `.env`. On Railway, that means the **Variables** tab.
+
+| What you see | How to fix it |
+|---|---|
+| "This app is locked: set the APP_PASSWORD variable" | add `APP_PASSWORD` in **Variables** and deploy |
+| "Put PINECONE_API_KEY in .env first" | add `PINECONE_API_KEY` in **Variables** and deploy |
+| "No index yet" | run step 1. If you did, check that `PINECONE_INDEX` and the Pinecone key match your `.env` |
+| "Could not reach Pinecone" | the key is probably wrong or was revoked: paste it again, with no spaces |
+| "OpenAI rejected OPENAI_API_KEY" | make a new key and replace the old one |
+| "Offline mode" in the sidebar | `OPENAI_API_KEY` is missing |
+| the logs show the terminal chat, then `Bye!`, and the app stops | the start command is missing: see step 6 |
+| the build fails while installing packages | check that `RAILPACK_PYTHON_VERSION` is `3.12` |
+| "Application failed to respond", or a 502 error | check the start command has `0.0.0.0` and `$PORT`, and that the domain's port matches the logs |
+| a push doesn't start a deployment | check the connected branch is `main` and autodeploy is on, in **Settings** |
+
+### Good to know
+
+- **Tickets and feedback don't last.** They are files inside the container, so each new deployment deletes them.
+- **The daily limit restarts at 0 whenever the app restarts.** That includes waking up if you turn on Railway's **Serverless** setting.
+- See [Limits to know about](#limits-to-know-about) before you share the address.
 
 ## Limits to know about
 
